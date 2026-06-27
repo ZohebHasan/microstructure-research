@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools==68.*", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "microstructure-research"
+version = "0.1.0"
+description = "TSLA 0DTE microstructure research engine: a research / engineering reference and cautionary tale. Every trading model in this repository was retired with no demonstrated edge."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [
+    { name = "microstructure-research contributors" },
+]
+keywords = [
+    "microstructure",
+    "options",
+    "0dte",
+    "research",
+    "backtesting",
+    "limit-order-book",
+    "ibkr",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "jinja2==3.1.4",
+    "itsdangerous==2.2.0",
+    "python-multipart==0.0.20",
+    "pyotp==2.9.0",
+    "ib_insync",
+    "python-dotenv",
+    "pytz",
+    "numpy",
+    "xgboost",
+    "pydantic",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "black>=24",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-org/microstructure-research"
+Repository = "https://github.com/your-org/microstructure-research"
+Issues = "https://github.com/your-org/microstructure-research/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["project003*"]
+exclude = ["tests*", "examples*", "archive*", "runtime*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310", "py311", "py312"]

@@ -1,0 +1,288 @@
+/* Dashboard — overview page. Quant-firm aesthetic: dense, monospace numbers,
+   minimal chrome, green/red for P&L. Matches mh-theme: pure black body
+   with near-transparent card frames so cards read as outlined regions
+   rather than grey blocks. */
+
+body.q-page.dash-page {
+  background: var(--color-bg) !important;
+  padding: 16px !important;
+  gap: 12px !important;
+}
+
+.dash-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Local card aesthetic — Apple dark-mode style: real low-elevation
+   surface (not transparent), subtle top highlight to suggest light
+   falling on the panel edge. Sits clearly on pure-black body. */
+.dash-page .dash-metric,
+.dash-page .dash-card,
+.dash-page .acc-controls {
+  background: var(--color-surface-1) !important;
+  border: 1px solid var(--color-border) !important;
+  /* Top-edge highlight: 1px of brighter inset gives that "light hits
+     the top" lift Apple panels have without a real shadow. */
+  box-shadow: var(--shadow-inset-top) !important;
+}
+
+/* ── Top metric strip ──────────────────────────────────────────────── */
+.dash-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 1100px) { .dash-strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 720px)  { .dash-strip { grid-template-columns: repeat(2, 1fr); } }
+
+.dash-metric {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dash-metric-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.dash-metric-val {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.dash-metric-sub {
+  font-size: 10px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* P&L colors */
+.pnl-pos { color: var(--color-pos); }
+.pnl-neg { color: var(--color-neg); }
+.pnl-zero { color: var(--dim); }
+
+/* ── Model card row ─────────────────────────────────────────────────── */
+.dash-model-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 900px) { .dash-model-row { grid-template-columns: 1fr; } }
+
+.dash-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+}
+.dash-card-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.dash-card-sub {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 1px;
+}
+
+.dash-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.dash-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.dash-row > :first-child { color: var(--dim); }
+.dash-row > :last-child  { color: var(--text); text-align: right; }
+
+.dash-card-link {
+  align-self: flex-end;
+  font-size: 11px;
+  color: var(--dim);
+  text-decoration: none;
+  letter-spacing: 0.5px;
+}
+.dash-card-link:hover { color: var(--text); }
+
+/* State pill */
+.dash-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 9px; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--color-surface-tint);
+  color: var(--dim);
+}
+.dash-pill::before {
+  content: '';
+  width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor;
+}
+.dash-pill.active { color: var(--color-pos); background: rgba(0,230,118,0.08); border-color: rgba(0,230,118,0.4); }
+.dash-pill.armed  { color: var(--color-info); background: rgba(79,158,255,0.08); border-color: rgba(79,158,255,0.4); }
+.dash-pill.idle   { color: var(--dim); }
+.dash-pill.done   { color: #b388ff; background: rgba(179,136,255,0.08); border-color: rgba(179,136,255,0.4); }
+.dash-pill.error  { color: var(--color-neg); background: rgba(255,77,109,0.08); border-color: rgba(255,77,109,0.4); }
+
+/* Pulsing dot when in-trade — draws the eye to the live card */
+@keyframes dash-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.85); }
+}
+.dash-card.in-trade .dash-pill.active::before {
+  animation: dash-pulse 1.4s ease-in-out infinite;
+}
+
+/* ── In-trade card chrome ─────────────────────────────────────────── */
+/* Hide the strategy/window/quota rows when in-trade; show the panel */
+.dash-trade-panel { display: none; }
+.dash-card.in-trade .idle-body  { display: none; }
+.dash-card.in-trade .dash-trade-panel { display: flex; }
+
+.dash-card.in-trade {
+  border-color: rgba(255,255,255,0.12);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.35);
+  position: relative;
+  overflow: hidden;
+}
+/* Left accent strip — color-coded to P&L direction */
+.dash-card.in-trade::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--color-info);
+}
+.dash-card.in-trade.pnl-pos {
+  border-color: rgba(0,230,118,0.35);
+  background: linear-gradient(180deg, rgba(0,230,118,0.06) 0%, var(--panel) 60%);
+}
+.dash-card.in-trade.pnl-pos::before { background: var(--color-pos); }
+.dash-card.in-trade.pnl-neg {
+  border-color: rgba(255,77,109,0.35);
+  background: linear-gradient(180deg, rgba(255,77,109,0.06) 0%, var(--panel) 60%);
+}
+.dash-card.in-trade.pnl-neg::before { background: var(--color-neg); }
+
+/* The trade-panel itself — big P&L hero, then meta lines */
+.dash-trade-panel {
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 2px 0;
+}
+.dash-trade-pnl {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.dash-trade-pnl-dollar {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.dash-trade-pnl-pct {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.dash-card.in-trade.pnl-pos .dash-trade-pnl-dollar,
+.dash-card.in-trade.pnl-pos .dash-trade-pnl-pct { color: var(--color-pos); }
+.dash-card.in-trade.pnl-neg .dash-trade-pnl-dollar,
+.dash-card.in-trade.pnl-neg .dash-trade-pnl-pct { color: var(--color-neg); }
+
+.dash-trade-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+.dash-trade-meta.dim { color: var(--dim); font-size: 11px; }
+.dash-trade-osi {
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+.dash-trade-dir {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.06);
+  color: var(--dim);
+}
+
+/* ── Recent trades table ───────────────────────────────────────────── */
+.dash-trades-card { padding: 0; overflow: hidden; }
+.dash-trades-card .dash-card-head { padding: 14px 16px 0 16px; }
+.dash-trades-wrap {
+  max-height: 480px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.dash-trades-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.dash-trades-tbl th {
+  position: sticky; top: 0;
+  background: var(--panel);
+  text-align: left;
+  font-weight: 700;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  z-index: 1;
+}
+.dash-trades-tbl th.r { text-align: right; }
+.dash-trades-tbl td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dash-trades-tbl td.r { text-align: right; }
+.dash-trades-tbl tr:hover td { background: var(--color-surface-tint); }
+.dash-trades-empty {
+  text-align: center !important;
+  padding: 32px !important;
+  color: var(--dim);
+}
+
+.mono { font-variant-numeric: tabular-nums; }

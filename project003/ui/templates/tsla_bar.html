@@ -1,0 +1,256 @@
+<!-- ── TSLA Price + Market Data Bar (shared across pages) ── -->
+<!-- Universal painter — subscribes to the WSClient renderer fan-out so
+     every page (home/m001/m002/accounting/system/...) shows live TSLA
+     + regime + flow + L2 + best-option data without needing app.js. -->
+<script>
+(function _tslaBarUniversalPainter() {
+  function fmtSpread(v) { return v != null ? "$" + Number(v).toFixed(2) : "—"; }
+  function fmtPct(v, dp) {
+    dp = dp == null ? 1 : dp;
+    return v == null ? "—" : (v >= 0 ? "+" : "") + Number(v).toFixed(dp) + "%";
+  }
+  function fmtSize(v) {
+    if (v == null) return "—";
+    var n = Math.abs(v);
+    if (n >= 1000) return (n / 1000).toFixed(1) + "k";
+    return String(Math.round(n));
+  }
+  function setText(id, txt) {
+    var el = document.getElementById(id);
+    if (el && txt != null) el.textContent = txt;
+  }
+  function paint() {
+    var s = window.wsStore;
+    if (!s) return;
+
+    // TSLA spot + gap (system event populates gap_pct)
+    if (typeof s.tsla_mid === "number") {
+      setText("hdr-tsla", "TSLA $" + s.tsla_mid.toFixed(2));
+    }
+    if (typeof s.gap_pct === "number") {
+      setText("hdr-gap", (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%");
+    }
+
+    // Flow row + regime/tape/sentiment pills are all driven by the
+    // `flow` event (server-side bundles market-signal labels with the
+    // volume figures). Keys match _emit_flow() in ws_producers.py.
+    var f = s.flow;
+    if (f) {
+      if (typeof f.sell === "number") {
+        setText("flow-sell-val", f.sell > 0 ? fmtSize(f.sell) + " sell" : "—");
+      }
+      if (typeof f.buy === "number") {
+        setText("flow-buy-val", f.buy > 0 ? fmtSize(f.buy) + " buy" : "—");
+      }
+      if (typeof f.pct === "number") {
+        var fl = document.getElementById("flow-fill");
+        if (fl) {
+          fl.style.width = f.pct + "%";
+          fl.className = "flow-fill" + (f.pct < 50 ? " bearish" : "");
+        }
+      }
+      if (f.state) setText("market-state", String(f.state));
+      if (f.control) setText("market-control", String(f.control));
+      if (f.sentiment) setText("market-sentiment", String(f.sentiment));
+      if (f.modeLabel) setText("market-mode-tag", String(f.modeLabel));
+    }
+
+    // Day signal pill (_get_day_signal payload)
+    var ds = s.day_signal;
+    if (ds) {
+      var dayEl = document.getElementById("day-signal");
+      if (dayEl) {
+        if (ds.chop_gated) {
+          dayEl.textContent = "CHOPPY";
+        } else if (ds.day_prob != null && ds.day_prob > 0) {
+          dayEl.textContent = (ds.live_quality || "Waiting") +
+            " " + Math.round(ds.day_prob * 100) + "%";
+        } else {
+          dayEl.textContent = ds.live_quality || "Waiting";
+        }
+      }
+    }
+
+    // L2 order book strip (_emit_l2 payload — keys are *_5 suffixed)
+    var l2 = s.l2;
+    if (l2) {
+      if (l2.spread != null) {
+        var bps = l2.spread_bps || 0;
+        setText("l2-spread", "$" + Number(l2.spread).toFixed(2) +
+          " (" + Math.round(bps) + "bp)");
+      }
+      if (l2.bid_depth_5 != null) {
+        setText("l2-bid-depth", String(Math.round(l2.bid_depth_5)));
+      }
+      if (l2.ask_depth_5 != null) {
+        setText("l2-ask-depth", String(Math.round(l2.ask_depth_5)));
+      }
+      if (l2.imbalance_5 != null) {
+        var imbFill = document.getElementById("l2-imb-fill");
+        if (imbFill) imbFill.style.width = Math.round(l2.imbalance_5 * 100) + "%";
+      }
+      if (l2.pressure != null) {
+        var p = l2.pressure;
+        setText("l2-pressure", (p >= 0 ? "+" : "") + Math.round(p));
+        // BOOK pill (sentiment-bar) gets the same pressure as a signed int.
+        setText("l2-signal", (p >= 0 ? "+" : "") + Math.round(p));
+      }
+      var wallCell = document.getElementById("l2-wall-cell");
+      var wallEl = document.getElementById("l2-wall");
+      if (wallCell && wallEl) {
+        var d = l2.pressure_details || {};
+        var bidWall = d.bid_wall && typeof d.bid_wall === "object" ? d.bid_wall.price : d.bid_wall;
+        var askWall = d.ask_wall && typeof d.ask_wall === "object" ? d.ask_wall.price : d.ask_wall;
+        if (bidWall || askWall) {
+          wallCell.style.display = "";
+          wallEl.textContent = bidWall
+            ? "$" + Math.round(bidWall) + " BID"
+            : "$" + Math.round(askWall) + " ASK";
+        } else {
+          wallCell.style.display = "none";
+        }
+      }
+    }
+
+    // Best call / put cards (best_long → call, best_short → put)
+    paintOption("call", s.best_long);
+    paintOption("put", s.best_short);
+
+    // SIP / OPRA / TRD pills (system_status event)
+    if (s.system_status) {
+      var ss = s.system_status;
+      var map = {
+        "ws-sip": ss.stock_stream_status,
+        "ws-opra": ss.option_stream_status,
+        "ws-trd": ss.trading_stream_status,
+      };
+      for (var id in map) {
+        var el = document.getElementById(id);
+        if (el && map[id]) el.className = "ws-pill ws-" + map[id];
+      }
+    }
+  }
+  function paintOption(side, opt) {
+    if (!opt) return;
+    setText("hdr-" + side + "-strike", "$" + Math.round(opt.strike || 0));
+    setText("hdr-" + side + "-bid", "$" + Number(opt.bid || 0).toFixed(2));
+    setText("hdr-" + side + "-ask", "$" + Number(opt.ask || 0).toFixed(2));
+    setText("hdr-" + side + "-delta", Number(opt.delta || 0).toFixed(2));
+    setText("hdr-" + side + "-iv", Math.round((opt.iv || 0) * 100) + "%");
+    // spread on the option payload is a $ amount (e.g. 0.05), shown as a %
+    // of mid in app.js. Keep it simple here — show the raw $ spread.
+    if (opt.spread != null) {
+      setText("hdr-" + side + "-spread", "$" + Number(opt.spread).toFixed(2));
+    }
+    setText("hdr-" + side + "-osi", opt.osi_symbol || "—");
+  }
+  function wire() {
+    if (typeof window.WSClient === "undefined") {
+      setTimeout(wire, 50);
+      return;
+    }
+    window.WSClient.addRenderer(function(_store, _t) { paint(); });
+  }
+  wire();
+  paint();   // initial paint from any state already in wsStore
+})();
+</script>
+<div class="sentiment-bar">
+  <div class="sentiment-toprow">
+    <div class="sentiment-tsla-row">
+      <span id="stream-dot" class="dot dim">●</span>
+      <span class="header-tsla" id="hdr-tsla">TSLA —</span>
+      <span class="header-gap" id="hdr-gap"></span>
+      <span class="header-overnight" id="hdr-overnight"></span>
+    </div>
+    <div class="sentiment-topline">
+      <span class="sent-preview-tag" id="market-mode-tag">WARMING</span>
+      <div class="sent-pill">
+        <span class="sent-pill-label">REGIME</span>
+        <span class="sent-pill-val" id="market-state">—</span>
+      </div>
+      <div class="sent-pill">
+        <span class="sent-pill-label">TAPE</span>
+        <span class="sent-pill-val" id="market-control">—</span>
+      </div>
+      <div class="sent-pill">
+        <span class="sent-pill-label">OPTIONS</span>
+        <span class="sent-pill-val" id="market-sentiment">—</span>
+      </div>
+      <div class="sent-pill">
+        <span class="sent-pill-label">DAY</span>
+        <span class="sent-pill-val" id="day-signal">—</span>
+      </div>
+      <div class="sent-pill">
+        <span class="sent-pill-label">BOOK</span>
+        <span class="sent-pill-val" id="l2-signal">—</span>
+      </div>
+    </div>
+  </div>
+  <div class="l2-strip" id="l2-strip">
+    <div class="l2-cell">
+      <span class="l2-label">SPREAD</span>
+      <span class="l2-val" id="l2-spread">—</span>
+    </div>
+    <div class="l2-cell">
+      <span class="l2-label">BID</span>
+      <span class="l2-val" id="l2-bid-depth">—</span>
+    </div>
+    <div class="l2-imbalance-bar">
+      <div class="l2-imb-fill" id="l2-imb-fill"></div>
+    </div>
+    <div class="l2-cell">
+      <span class="l2-label">ASK</span>
+      <span class="l2-val" id="l2-ask-depth">—</span>
+    </div>
+    <div class="l2-cell">
+      <span class="l2-label">PRESSURE</span>
+      <span class="l2-val" id="l2-pressure">—</span>
+    </div>
+    <div class="l2-cell" id="l2-wall-cell" style="display:none">
+      <span class="l2-label">WALL</span>
+      <span class="l2-val" id="l2-wall">—</span>
+    </div>
+  </div>
+  <div class="sentiment-flow-row">
+    <span class="sent-val negative" id="flow-sell-val">—</span>
+    <div class="flow-track">
+      <div class="flow-fill" id="flow-fill"></div>
+    </div>
+    <span class="sent-val positive" id="flow-buy-val">—</span>
+    <span class="sent-label" id="flow-pct-val"></span>
+  </div>
+  <!-- ── Best Call / Put side-by-side ── -->
+  <div class="hdr-opt-row">
+    <div class="hdr-opt hdr-opt-call" id="hdr-opt-call">
+      <div class="hdr-opt-tag">CALL</div>
+      <div class="hdr-opt-strike" id="hdr-call-strike">—</div>
+      <div class="hdr-opt-price">
+        <span class="hdr-opt-bid" id="hdr-call-bid">—</span>
+        <span class="hdr-opt-slash">/</span>
+        <span class="hdr-opt-ask" id="hdr-call-ask">—</span>
+      </div>
+      <div class="hdr-opt-greeks">
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">Δ</span><span id="hdr-call-delta">—</span></span>
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">IV</span><span id="hdr-call-iv">—</span></span>
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">SPD</span><span id="hdr-call-spread">—</span></span>
+      </div>
+      <div class="hdr-opt-osi" id="hdr-call-osi">—</div>
+    </div>
+    <div class="hdr-opt hdr-opt-put" id="hdr-opt-put">
+      <div class="hdr-opt-tag">PUT</div>
+      <div class="hdr-opt-strike" id="hdr-put-strike">—</div>
+      <div class="hdr-opt-price">
+        <span class="hdr-opt-bid" id="hdr-put-bid">—</span>
+        <span class="hdr-opt-slash">/</span>
+        <span class="hdr-opt-ask" id="hdr-put-ask">—</span>
+      </div>
+      <div class="hdr-opt-greeks">
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">Δ</span><span id="hdr-put-delta">—</span></span>
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">IV</span><span id="hdr-put-iv">—</span></span>
+        <span class="hdr-opt-greek"><span class="hdr-opt-k">SPD</span><span id="hdr-put-spread">—</span></span>
+      </div>
+      <div class="hdr-opt-osi" id="hdr-put-osi">—</div>
+    </div>
+  </div>
+</div>

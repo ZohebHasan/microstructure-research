@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Status — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <style>
+    .status-page { user-select: text; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .status-grid-wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .status-grid-wrap { grid-template-columns: 1fr; } }
+    .status-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .status-card-title {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.4px; color: var(--dim);
+      text-transform: uppercase; display: flex; align-items: center; justify-content: space-between;
+    }
+    .status-row { display: flex; justify-content: space-between; font-size: 12px; gap: 12px; }
+    .status-row-label { color: var(--dim); }
+    .status-row-val { color: var(--text); font-weight: 500; text-align: right; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+      padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.02); color: var(--dim);
+    }
+    .pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .pill.ok { color: #00e676; background: rgba(0,230,118,0.08); border-color: rgba(0,230,118,0.4); }
+    .pill.warn { color: #ffb300; background: rgba(255,179,0,0.08); border-color: rgba(255,179,0,0.4); }
+    .pill.bad { color: #ff1744; background: rgba(255,23,68,0.08); border-color: rgba(255,23,68,0.4); }
+    .status-mono { font-family: inherit; font-variant-numeric: tabular-nums; }
+    .status-stale-note { font-size: 10px; color: var(--dim); }
+    .status-header-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .status-refresh-note { font-size: 10px; color: var(--dim); letter-spacing: 1px; }
+  </style>
+</head>
+<body class="q-page status-page">
+  {% include "header.html" %}
+
+  <div class="status-header-row">
+    <div>
+      <span style="font-size: 14px; font-weight: 600; letter-spacing: 1px;">SYSTEM STATUS</span>
+      <span class="status-refresh-note" style="margin-left: 12px;">auto-refresh every 3s</span>
+    </div>
+    <div id="status-updated" class="status-refresh-note">—</div>
+  </div>
+
+  <div class="status-grid-wrap">
+
+    <!-- Runtime -->
+    <div class="status-card">
+      <div class="status-card-title"><span>Server / Runtime</span><span id="status-runtime-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">Time</span><span id="status-time" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Day</span><span id="status-day" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">Uptime</span><span id="status-uptime" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">PID</span><span id="status-pid" class="status-row-val status-mono">—</span></div>
+    </div>
+
+    <!-- IBKR connection -->
+    <div class="status-card">
+      <div class="status-card-title"><span>IBKR Gateway</span><span id="status-ibkr-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">Ping</span><span id="status-ibkr-ping" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Connected</span><span id="status-ibkr-connected" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">Stream status</span><span id="status-stream" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">Last tick</span><span id="status-last-tick" class="status-row-val status-mono">—</span></div>
+    </div>
+
+    <!-- Data feeds -->
+    <div class="status-card">
+      <div class="status-card-title"><span>Data Feeds</span><span id="status-feeds-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">L1 (stock)</span><span id="status-stock-stream" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">L2 (depth)</span><span id="status-l2-stream" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">Option quotes</span><span id="status-option-stream" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">L2 updates total</span><span id="status-l2-count" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">L2 last update</span><span id="status-l2-last" class="status-row-val status-mono">—</span></div>
+    </div>
+
+    <!-- TSLA -->
+    <div class="status-card">
+      <div class="status-card-title"><span>TSLA Price</span><span id="status-tsla-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">Mid</span><span id="status-tsla-mid" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Bid / Ask</span><span id="status-tsla-ba" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Previous close</span><span id="status-prev-close" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">% change</span><span id="status-gap" class="status-row-val status-mono">—</span></div>
+    </div>
+
+    <!-- Option chain -->
+    <div class="status-card">
+      <div class="status-card-title"><span>Option Chain</span><span id="status-chain-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">Expiration</span><span id="status-exp" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Subscribed</span><span id="status-subs" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Live quotes</span><span id="status-live-opts" class="status-row-val status-mono">—</span></div>
+    </div>
+
+    <!-- Entry window -->
+    <div class="status-card">
+      <div class="status-card-title"><span>Entry Window</span><span id="status-window-pill" class="pill">—</span></div>
+      <div class="status-row"><span class="status-row-label">Status</span><span id="status-window" class="status-row-val">—</span></div>
+      <div class="status-row"><span class="status-row-label">Minutes until</span><span id="status-window-mins" class="status-row-val status-mono">—</span></div>
+      <div class="status-row"><span class="status-row-label">Window</span><span class="status-row-val status-mono">9:45–10:04 ET</span></div>
+    </div>
+
+    <!-- Model 001 state -->
+    <div class="status-card" style="grid-column: 1 / -1;">
+      <div class="status-card-title"><span>Model 001</span><span id="status-m1-pill" class="pill">—</span></div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px;">
+        <div class="status-row"><span class="status-row-label">Models loaded</span><span id="status-m1-models" class="status-row-val">—</span></div>
+        <div class="status-row"><span class="status-row-label">Mode</span><span id="status-m1-paper" class="status-row-val">—</span></div>
+        <div class="status-row"><span class="status-row-label">Session started</span><span id="status-m1-session" class="status-row-val">—</span></div>
+        <div class="status-row"><span class="status-row-label">Entry fired today</span><span id="status-m1-entry" class="status-row-val">—</span></div>
+        <div class="status-row"><span class="status-row-label">Position active</span><span id="status-m1-position" class="status-row-val">—</span></div>
+        <div class="status-row"><span class="status-row-label">Active option</span><span id="status-m1-osi" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">BP</span><span id="status-m1-bp" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">Window</span><span id="status-m1-window" class="status-row-val status-mono">15/7</span></div>
+      </div>
+      <div style="margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px;">
+        <div class="status-row"><span class="status-row-label">v1 P(up)</span><span id="status-m1-v1" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">mega long</span><span id="status-m1-mega-l" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">mega short</span><span id="status-m1-mega-s" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">long agree</span><span id="status-m1-long-agree" class="status-row-val status-mono">—</span></div>
+        <div class="status-row"><span class="status-row-label">short agree</span><span id="status-m1-short-agree" class="status-row-val status-mono">—</span></div>
+      </div>
+    </div>
+
+  </div>
+
+<script src="/static/ws.js?v=5"></script>
+<script src="/static/status.js?v=5"></script>
+</body>
+</html>

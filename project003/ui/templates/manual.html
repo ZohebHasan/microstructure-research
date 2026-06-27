@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=310" />
+  <link rel="stylesheet" href="/static/quant.css?v=9" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=13" />
+</head>
+<body class="q-page">
+
+{% include "header.html" %}
+
+{% include "tsla_bar.html" %}
+
+<div class="top-row">
+
+  <!-- ── LEFT: Entry ── -->
+  <section class="panel entry-panel">
+    <div class="panel-title-row">
+      <h2>ENTRY</h2>
+    </div>
+
+    <!-- Direction -->
+    <div class="direction-toggle">
+      <button id="btn-long" class="dir-btn active" onclick="setDirection('long')">LONG</button>
+      <button id="btn-short" class="dir-btn" onclick="setDirection('short')">SHORT</button>
+    </div>
+
+    <!-- Position size — % of the 30% allocation hardcap -->
+    <label class="field-label">Position Size <span style="color:var(--q-fg-mute); font-weight:400; text-transform:none; font-size:11px;">(% of 30% allocation · 1 trade/day)</span></label>
+    <div class="pct-row" id="entry-pct-row">
+      <!-- buttons rendered by app.js renderEntryButtons(maxAffordable) -->
+    </div>
+    <div class="custom-row" id="entry-custom-wrap" style="display:none;">
+      <input id="entry-custom" type="number" min="0" max="100" value="0" />
+    </div>
+
+    <!-- Best option display — live -->
+    <div id="best-option" class="best-option">
+      <div class="best-loading">Streaming…</div>
+    </div>
+
+    <!-- Execute -->
+    <button id="btn-execute" class="execute-btn locked" onclick="submitEntry()" disabled>EXECUTE</button>
+
+    <!-- Pending Buy Orders -->
+    <div class="pending-orders-section" id="pending-buys-section">
+      <div class="pending-orders-header">PENDING BUY ORDERS</div>
+      <div class="pending-orders-list" id="pending-buys-list">
+        <div class="pending-empty">No active orders</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── RIGHT: Active Trade (model001-style) ── -->
+  <section class="panel exit-panel">
+    <div class="panel-title-row">
+      <h2>ACTIVE TRADE</h2>
+      <span class="q-chip" id="manual-trade-chip">None</span>
+    </div>
+
+    <!-- When position is active -->
+    <div id="manual-active" style="display:none;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;">
+          <span id="st-option" style="font-size:16px; font-weight:600; letter-spacing:-0.01em; color:#fff; font-family:var(--q-mono);">—</span>
+          <span class="q-tag" id="st-direction">—</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <div>
+            <div style="font-size:11px; color:var(--q-fg-dim);">P&L</div>
+            <div id="st-pnl" style="font-size:22px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;">—</div>
+            <div id="st-pnl-pct" style="font-size:12px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;">—</div>
+          </div>
+          <div>
+            <div style="font-size:11px; color:var(--q-fg-dim);">Current</div>
+            <div id="st-current" style="font-size:22px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;">—</div>
+            <div id="st-avg" style="font-size:12px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;">—</div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0; margin-top:16px; border-top:1px solid var(--q-line); padding-top:12px;">
+          <div>
+            <div style="font-size:11px; color:var(--q-fg-dim);">Contracts</div>
+            <div id="st-contracts" style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;">—</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--q-fg-dim);">Breakeven</div>
+            <div id="st-be" style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;">—</div>
+          </div>
+        </div>
+
+        <!-- Stop-loss proximity chart — vertical bar showing PnL relative to floor -->
+        <div class="manual-stop-chart-wrap" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--q-line);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
+            <span style="font-size:11px; color:var(--q-fg-dim); text-transform:uppercase; letter-spacing:0.6px;">Stop-loss proximity</span>
+            <span id="manual-floor-readout" style="font-size:11px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;">—</span>
+          </div>
+          <div class="manual-stop-chart" id="manual-stop-chart" style="position:relative; height:220px; background:rgba(255,255,255,0.02); border:1px solid var(--q-line); border-radius:6px; overflow:hidden; padding:4px 0;">
+            <!-- vertical axis -->
+            <div style="position:absolute; left:50%; top:8px; bottom:8px; width:1px; background:var(--q-line); transform:translateX(-50%);"></div>
+            <!-- entry line (0%) -->
+            <div id="manual-chart-entry" style="position:absolute; left:6px; right:6px; height:1px; background:var(--q-fg-dim); opacity:0.4;"></div>
+            <!-- floor line (active stop) -->
+            <div id="manual-chart-floor" style="position:absolute; left:6px; right:6px; height:1px; background:var(--q-down); opacity:0.8;"></div>
+            <!-- danger band: between current and floor -->
+            <div id="manual-chart-danger" style="position:absolute; left:6px; right:6px; background:rgba(255,75,75,0.10); display:none;"></div>
+            <!-- safety band: between current and peak -->
+            <div id="manual-chart-safety" style="position:absolute; left:6px; right:6px; background:rgba(75,180,90,0.08); display:none;"></div>
+            <!-- peak (MFE) marker -->
+            <div id="manual-chart-peak" style="position:absolute; left:6px; right:6px; height:1px; background:var(--q-up); opacity:0.6;"></div>
+            <!-- current pnl marker -->
+            <div id="manual-chart-cursor" style="position:absolute; left:50%; transform:translate(-50%,-50%); width:14px; height:14px; border-radius:50%; background:var(--q-fg); border:2px solid var(--q-bg); box-shadow:0 0 0 1px var(--q-fg);"></div>
+            <!-- labels (right side) -->
+            <span id="manual-chart-peak-label" style="position:absolute; right:8px; font-size:10px; font-variant-numeric:tabular-nums; color:var(--q-up);">—</span>
+            <span id="manual-chart-cursor-label" style="position:absolute; right:8px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--q-fg); transform:translateY(-50%); padding-left:18px;">—</span>
+            <span id="manual-chart-floor-label" style="position:absolute; right:8px; font-size:10px; font-variant-numeric:tabular-nums; color:var(--q-down);">—</span>
+            <!-- left labels (entry, hard stop) -->
+            <span id="manual-chart-entry-label" style="position:absolute; left:8px; font-size:10px; font-variant-numeric:tabular-nums; color:var(--q-fg-dim);">0%</span>
+            <span id="manual-chart-hardstop-label" style="position:absolute; left:8px; font-size:10px; font-variant-numeric:tabular-nums; color:var(--q-fg-mute);"></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:10px; color:var(--q-fg-dim);">
+            <span>distance to floor: <span id="manual-distance-to-floor" style="color:var(--q-fg); font-variant-numeric:tabular-nums;">—</span></span>
+            <span>floor type: <span id="manual-floor-type" style="color:var(--q-fg);">—</span></span>
+          </div>
+        </div>
+
+        <!-- Exit flow: pick % → click EXIT. Mirrors buy flow. -->
+        <div class="exit-block">
+          <label class="field-label">Exit</label>
+          <div class="pct-row" id="exit-pct-row">
+            <!-- buttons rendered by app.js renderExitButtons(N) -->
+          </div>
+          <div id="exit-custom-wrap" class="custom-row" style="display:none;">
+            <input id="exit-custom" type="number" min="1" max="99" placeholder="Custom %" />
+          </div>
+          <button id="btn-exit-execute" class="execute-btn locked q-down" onclick="submitExit()" disabled>EXIT</button>
+        </div>
+
+        <!-- Pending Sell Orders -->
+        <div class="pending-orders-section" id="pending-sells-section" style="margin-top:18px;">
+          <div class="pending-orders-header">PENDING SELL ORDERS</div>
+          <div class="pending-orders-list" id="pending-sells-list">
+            <div class="pending-empty">No active orders</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- When no position -->
+    <div id="manual-no-position" style="padding: 50px 0; text-align:center;">
+      <div style="font-size:13px; color:var(--q-fg-dim);">No active position</div>
+      <div style="font-size:11px; color:var(--q-fg-mute); margin-top:6px;">Pick direction + size on the left, click EXECUTE</div>
+    </div>
+
+  </section>
+
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+<script src="/static/manual.js?v=1"></script>
+</body>
+</html>

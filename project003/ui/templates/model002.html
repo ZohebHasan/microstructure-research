@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Model 002 — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/model-page.css?v=1" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+</head>
+<body class="q-page algo-page">
+
+{% include "header.html" %}
+
+<div class="q-shell model-shell">
+
+  <!-- ── Top control bar — banners + halt switch (mirrors model001) ── -->
+  <div class="m2-top-bar">
+    <div class="m2-banner-stack">
+      <div id="m2-readonly-banner" class="m2-banner m2-banner-down" style="display:none;">
+        <span class="m2-banner-icon">⚠</span>
+        <span><strong>IBKR API in Read-Only mode.</strong> Live orders will be rejected.</span>
+      </div>
+      <div id="m2-halt-banner" class="m2-banner m2-banner-down" style="display:none;">
+        <span class="m2-banner-icon">⛔</span>
+        <span><strong>Model 002 halted.</strong> All entries rejected.</span>
+        <button class="q-btn q-sm" onclick="setHalt(false)" style="margin-left:auto;">Resume</button>
+      </div>
+      <div id="m2-distribute-strikes-banner" class="m2-banner" style="display:none; background:rgba(217,156,90,0.12); border-color:rgba(217,156,90,0.4); color:var(--q-warn);">
+        <span class="m2-banner-icon">💡</span>
+        <span><strong>Bankroll past $1M.</strong> Consider distributing entries across 2-3 strikes instead of single ATM to hide size + reduce market impact. Validate against backtest before enabling.</span>
+      </div>
+    </div>
+    <button id="m2-kill-switch-btn" class="q-btn q-down q-sm" onclick="setHalt(true)" title="Reject all new entries until manually resumed">Halt</button>
+  </div>
+
+  <!-- ── Identity ── -->
+  <section class="panel">
+    <div class="q-identity">
+      <div>
+        <div class="q-identity-name">Model <span class="q-accent">002</span></div>
+        <div class="q-identity-desc">TSLA 0DTE · XGB · cascade_30_80</div>
+      </div>
+      <div class="q-bp">
+        <span class="q-bp-label" id="m2-bp-label">Available capital quota</span>
+        <span class="q-bp-val" id="m2-paper-bp">—</span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:18px; align-items:center; margin-top:18px; flex-wrap:wrap;">
+      <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+        <span style="font-size:11px; color:var(--q-fg-dim);">Mode</span>
+        <span style="font-size:14px; font-weight:500;" id="m2-mode">—</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+        <span style="font-size:11px; color:var(--q-fg-dim);">Scorer</span>
+        <span style="font-size:14px; font-weight:500;" id="m2-scorer">—</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+        <span style="font-size:11px; color:var(--q-fg-dim);">Session</span>
+        <span style="font-size:14px; font-weight:500;" id="m2-session">—</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── KPI strip ── -->
+  <div class="q-kpi-row">
+    <div class="q-kpi">
+      <span class="q-kpi-label">Strategy</span>
+      <span class="q-kpi-value" style="font-size:18px;">XGB · t=0.55</span>
+      <span class="q-kpi-sub">h=60m · cascade_30_80</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">P&L today</span>
+      <span class="q-kpi-value" id="m2-pnl-today">—</span>
+      <span class="q-kpi-sub" id="m2-pnl-pct-today">—</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">Trades today</span>
+      <span class="q-kpi-value" id="m2-trade-count-kpi" style="font-size:24px;">0</span>
+      <span class="q-kpi-sub" id="m2-trade-record">No trades yet</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">Failed exits</span>
+      <span class="q-kpi-value" id="m2-failed-exits" style="font-size:24px;">0</span>
+      <span class="q-kpi-sub" id="m2-stuck-reason">—</span>
+    </div>
+  </div>
+
+  <!-- ── Active trade ── -->
+  <section class="panel">
+    <div class="panel-title-row">
+      <h2>Active trade</h2>
+      <span class="q-chip" id="m2-trade-chip">None</span>
+    </div>
+
+    <div id="m2-active-trade" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:18px;">
+        <span id="m2-trade-symbol" style="font-size:18px; font-weight:600; letter-spacing:-0.01em; color:#fff; font-family:var(--q-mono);">—</span>
+        <span class="q-tag" id="m2-trade-direction">—</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+        <div>
+          <div style="font-size:12px; color:var(--q-fg-dim);">P&L</div>
+          <div style="font-size:24px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;" id="m2-trade-pnl-pct">—</div>
+          <div style="font-size:13px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;" id="m2-trade-pnl">—</div>
+        </div>
+        <div>
+          <div style="font-size:12px; color:var(--q-fg-dim);">Current</div>
+          <div style="font-size:24px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;" id="m2-trade-mid">—</div>
+          <div style="font-size:13px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;" id="m2-trade-entry">—</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:0; margin-top:20px; border-top:1px solid var(--q-line); padding-top:16px;">
+        <div>
+          <div style="font-size:11px; color:var(--q-fg-dim);">Contracts</div>
+          <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;" id="m2-trade-contracts">—</div>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--q-fg-dim);">Elapsed</div>
+          <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;" id="m2-trade-elapsed">—</div>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--q-fg-dim);">Peak P&L</div>
+          <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; color:var(--q-up);" id="m2-trade-peak">—</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px; color:var(--q-fg-dim);">Cascade</div>
+          <div style="font-size:14px; font-weight:500;" id="m2-cascade-state">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="algo-no-position" id="m2-no-position" style="padding: 60px 0; text-align:center;">
+      <div style="font-size:14px; color:var(--q-fg-dim);">No active position</div>
+      <div style="font-size:12px; color:var(--q-fg-mute); margin-top:6px;">Awaiting XGB signal ≥ 0.55</div>
+    </div>
+  </section>
+
+  <!-- ── Recent trades ── -->
+  <section class="panel">
+    <div class="panel-title-row">
+      <h2>Recent trades</h2>
+      <span style="font-size:12px; color:var(--q-fg-dim);" id="m2-trade-count">0 trades</span>
+    </div>
+    <div class="model-trade-table-wrap">
+      <table class="model-trade-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Direction</th>
+            <th>Symbol</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>P&L</th>
+            <th>P&L %</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="m2-trade-log">
+          <tr class="model-trade-empty"><td colspan="8" style="text-align:center; padding:32px; color:var(--q-fg-dim);">No trades yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+<!-- ws.js drives the shared WS/SSE bus that tsla_bar.html's painter
+     binds to (ws:quote / ws:regime → window.wsStore). Without it the
+     TSLA price + market pills sit at "—" forever. -->
+<script src="/static/ws.js?v=5"></script>
+<script>
+// ── Model 002 page logic ───────────────────────────────────────────
+// Pure WS subscriber — reads window.wsStore.model002_full whenever a
+// new event lands. Server-side producer is _emit_model002_full in
+// ws_producers.py (heavy rotation, ~1Hz). No REST polling.
+
+function applyStatus() {
+  const d = window.wsStore && window.wsStore.model002_full;
+  if (!d || d.error) return;
+  renderStatus(d);
+}
+
+function fmtMoney(v, dp = 2) {
+  if (v === null || v === undefined) return '—';
+  const sign = v >= 0 ? '+' : '';
+  return sign + '$' + Math.abs(v).toLocaleString('en-US', {
+    minimumFractionDigits: dp, maximumFractionDigits: dp,
+  }).replace(/^/, v < 0 ? '-' : '');
+}
+
+function fmtPct(v, dp = 1) {
+  if (v === null || v === undefined) return '—';
+  const sign = v >= 0 ? '+' : '';
+  return sign + v.toFixed(dp) + '%';
+}
+
+function fmtElapsed(secs) {
+  if (!secs || secs < 0) return '—';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}m ${s}s`;
+}
+
+function renderStatus(d) {
+  // Mode + scorer + session (display only — mode is system-level, set in header)
+  document.getElementById('m2-mode').textContent =
+    d.paper_mode ? 'PAPER (internal sim)' : 'LIVE (real orders)';
+  document.getElementById('m2-mode').style.color =
+    d.paper_mode ? 'var(--q-warn)' : 'var(--q-down)';
+
+  document.getElementById('m2-scorer').textContent =
+    d.scorer_loaded ? 'loaded' : 'NOT LOADED';
+  document.getElementById('m2-scorer').style.color =
+    d.scorer_loaded ? 'var(--q-up)' : 'var(--q-down)';
+
+  document.getElementById('m2-session').textContent =
+    d.session_started ? 'running' : 'idle';
+
+  // Available capital quota (live pool, mode-aware)
+  document.getElementById('m2-paper-bp').textContent =
+    '$' + (d.paper_bp || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+
+  // KPI strip — today's P&L and trade count. The summary dict uses
+  // total_pnl / trades / wins (model_summary's actual key names).
+  const sum = d.summary || {};
+  const pnlTodayEl = document.getElementById('m2-pnl-today');
+  if (sum.total_pnl !== undefined && sum.total_pnl !== null) {
+    pnlTodayEl.textContent = fmtMoney(sum.total_pnl);
+    pnlTodayEl.style.color = sum.total_pnl >= 0
+      ? 'var(--q-up)' : 'var(--q-down)';
+  } else {
+    pnlTodayEl.textContent = '—';
+    pnlTodayEl.style.color = '';
+  }
+  document.getElementById('m2-pnl-pct-today').textContent =
+    sum.total_pnl != null && d.paper_bp
+      ? fmtPct(sum.total_pnl / d.paper_bp * 100)
+      : '—';
+
+  document.getElementById('m2-trade-count-kpi').textContent = sum.trades || 0;
+  if (sum.trades) {
+    document.getElementById('m2-trade-record').textContent =
+      `${sum.wins || 0}W / ${(sum.trades - (sum.wins || 0))}L`;
+  } else {
+    document.getElementById('m2-trade-record').textContent = 'No trades yet';
+  }
+
+  document.getElementById('m2-failed-exits').textContent = d.failed_exit_count || 0;
+  document.getElementById('m2-stuck-reason').textContent =
+    d.stuck_exit_reason || '—';
+
+  // Strike-distribution reminder banner (driven by allocator pool)
+  const distBanner = document.getElementById('m2-distribute-strikes-banner');
+  if (distBanner) {
+    distBanner.style.display = d.strike_distribution_reminder ? 'flex' : 'none';
+  }
+
+  // Active trade
+  if (d.position) {
+    document.getElementById('m2-active-trade').style.display = '';
+    document.getElementById('m2-no-position').style.display = 'none';
+    document.getElementById('m2-trade-chip').textContent = 'ACTIVE';
+    document.getElementById('m2-trade-symbol').textContent =
+      d.position.option_pretty || d.position.symbol;
+    document.getElementById('m2-trade-direction').textContent =
+      d.position.direction.toUpperCase();
+    document.getElementById('m2-trade-pnl-pct').textContent =
+      fmtPct(d.position.pnl_pct);
+    document.getElementById('m2-trade-pnl-pct').style.color =
+      d.position.pnl_pct >= 0 ? 'var(--q-up)' : 'var(--q-down)';
+    document.getElementById('m2-trade-pnl').textContent =
+      fmtMoney(d.position.pnl);
+    document.getElementById('m2-trade-mid').textContent =
+      '$' + (d.position.current_mid || 0).toFixed(4);
+    document.getElementById('m2-trade-entry').textContent =
+      'entry $' + (d.position.entry_price || 0).toFixed(4);
+    document.getElementById('m2-trade-contracts').textContent =
+      d.position.contracts;
+    document.getElementById('m2-trade-elapsed').textContent =
+      fmtElapsed(d.position.elapsed_seconds);
+    document.getElementById('m2-trade-peak').textContent =
+      fmtPct(d.position.peak_pct);
+    document.getElementById('m2-cascade-state').textContent =
+      d.position.target1_armed ? 'TRAIL ARMED' : 'pre-target1';
+    document.getElementById('m2-cascade-state').style.color =
+      d.position.target1_armed ? 'var(--q-up)' : 'var(--q-fg-dim)';
+  } else {
+    document.getElementById('m2-active-trade').style.display = 'none';
+    document.getElementById('m2-no-position').style.display = '';
+    document.getElementById('m2-trade-chip').textContent = 'None';
+  }
+
+  // Recent trades
+  const trades = d.recent_trades || [];
+  document.getElementById('m2-trade-count').textContent =
+    `${trades.length} trade${trades.length === 1 ? '' : 's'}`;
+  const tbody = document.getElementById('m2-trade-log');
+  if (trades.length === 0) {
+    tbody.innerHTML = '<tr class="model-trade-empty"><td colspan="8" style="text-align:center; padding:32px; color:var(--q-fg-dim);">No trades yet</td></tr>';
+  } else {
+    tbody.innerHTML = trades.map(t => {
+      const pnlColor = (t.pnl_dollar || 0) >= 0 ? 'var(--q-up)' : 'var(--q-down)';
+      const d = (t.entry_time || '').slice(0, 10);
+      return `<tr>
+        <td>${d}</td>
+        <td>${(t.direction || '').toUpperCase()}</td>
+        <td class="q-mono" style="font-size:12px;">${t.osi_symbol || ''}</td>
+        <td>$${(t.entry_price || 0).toFixed(4)}</td>
+        <td>$${(t.exit_price || 0).toFixed(4)}</td>
+        <td style="color:${pnlColor}">${fmtMoney(t.pnl_dollar)}</td>
+        <td style="color:${pnlColor}">${fmtPct(t.pnl_pct)}</td>
+        <td>${t.exit_reason || ''}</td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+// ── Halt button (mirrors model001.setHalt) ──
+// Model 002's halt is implemented via the `enabled` flag — enabled=false
+// stops scoring and blocks new entries; existing positions still close
+// via the cascade tracker. Identical semantics to model001's /halt.
+let _haltInFlight = false;
+async function setHalt(halt) {
+  if (_haltInFlight) return;
+  const msg = halt
+    ? 'HALT MODEL 002?\n\nRejects all new entries until manually resumed.\nExisting positions are NOT closed.\n\nProceed?'
+    : 'Resume model 002 trading?';
+  if (!confirm(msg)) return;
+  _haltInFlight = true;
+  try {
+    await fetch('/api/model002/enabled', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !halt }),
+    });
+    refreshHaltUI(!halt);
+  } catch (e) {
+    console.error('halt toggle failed:', e);
+  } finally {
+    _haltInFlight = false;
+  }
+}
+
+function refreshHaltUI(enabled) {
+  // Halted = NOT enabled. Banner shows when halted; Halt button hides.
+  const halted = !enabled;
+  const bnr = document.getElementById('m2-halt-banner');
+  const btn = document.getElementById('m2-kill-switch-btn');
+  if (bnr) bnr.style.display = halted ? 'flex' : 'none';
+  if (btn) btn.style.display = halted ? 'none' : 'inline-flex';
+}
+
+// ── WS event subscriber ──
+function _wireWsSubscribers() {
+  if (typeof window.WSClient === 'undefined') {
+    setTimeout(_wireWsSubscribers, 50);
+    return;
+  }
+  window.WSClient.addRenderer(function(store, t) {
+    try {
+      if (t === 'model002_full' || t === 'hello' || t === 'sse_fallback') {
+        applyStatus();
+        const d = store.model002_full;
+        if (d) refreshHaltUI(d.enabled);
+      }
+    } catch (err) {}
+  });
+}
+_wireWsSubscribers();
+
+// Initial paint from whatever's already in the store (covers tab-switch
+// back to this page mid-session — the store survives because ws.js lives
+// on every page).
+applyStatus();
+</script>
+</body>
+</html>

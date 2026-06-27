@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Model 001 — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/model-page.css?v=1" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+</head>
+<body class="q-page algo-page">
+
+{% include "header.html" %}
+
+<div class="q-shell model-shell">
+
+  <!-- ── Top control bar — banners + halt switch in one row ── -->
+  <div class="m2-top-bar">
+    <div class="m2-banner-stack">
+      <div id="m2-readonly-banner" class="m2-banner m2-banner-down" style="display:none;">
+        <span class="m2-banner-icon">⚠</span>
+        <span><strong>IBKR API in Read-Only mode.</strong> Live orders will be rejected.</span>
+      </div>
+      <div id="m2-halt-banner" class="m2-banner m2-banner-down" style="display:none;">
+        <span class="m2-banner-icon">⛔</span>
+        <span><strong>Trading halted.</strong> All entries rejected.</span>
+        <button class="q-btn q-sm" onclick="setHalt(false)" style="margin-left:auto;">Resume</button>
+      </div>
+    </div>
+    <button id="m2-kill-switch-btn" class="q-btn q-down q-sm" onclick="setHalt(true)" title="Reject all new entries until manually resumed">Halt</button>
+  </div>
+
+  <!-- ── Identity ── -->
+  <section class="panel">
+    <div class="q-identity">
+      <div>
+        <div class="q-identity-name">Model <span class="q-accent">001</span></div>
+        <div class="q-identity-desc">TSLA 0DTE</div>
+      </div>
+      <div class="q-bp">
+        <span class="q-bp-label" id="m2-bp-label">Available capital quota</span>
+        <span class="q-bp-val" id="m2-paper-bp">$3,000</span>
+      </div>
+    </div>
+
+    <div class="model-cascade-row" id="m2-cascade-row">
+      <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+        <span style="font-size:11px; color:var(--q-fg-dim);">Exit mode</span>
+        <span style="font-size:14px; color:var(--q-fg); font-weight:500;" id="m2-cascade-status-line">Cascade armed</span>
+      </div>
+      <span class="pill on" id="m2-cascade-pill">Cascade</span>
+      <span style="font-size:12px; color:var(--q-fg-dim);" id="m2-cascade-detail">Reminder at $7.5M · cut 70% at +30% MFE</span>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div id="m2-cascade-reminder" style="display:none; padding:6px 12px; background:rgba(217,156,90,0.12); border-radius:10px; color:var(--q-warn); font-size:12px; font-weight:500; align-items:center; gap:10px;">
+          <span>BP ≥ $7.5M — review exit mode</span>
+        </div>
+        <button id="m2-switch-baseline-btn" class="q-btn q-warn q-sm" onclick="switchToBaseline()" style="display:none;">Switch to baseline</button>
+        <button id="m2-reenable-btn" class="q-btn q-primary q-sm" onclick="reenableCascade()" style="display:none;">Re-enable cascade</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── KPI strip — only what matters ── -->
+  <div class="q-kpi-row">
+    <div class="q-kpi">
+      <span class="q-kpi-label">P&L today</span>
+      <span class="q-kpi-value" id="m2-pnl-today">—</span>
+      <span class="q-kpi-sub" id="m2-pnl-pct-today">—</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">Session</span>
+      <span class="q-kpi-value" id="m2-session-state" style="font-size:24px;">Idle</span>
+      <span class="q-kpi-sub" id="m2-session-window">Entry 9:45–10:04 ET</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">Force exit</span>
+      <span class="q-kpi-value q-tnum" id="m2-force-countdown" style="font-size:24px;">—</span>
+      <span class="q-kpi-sub">13:00 ET</span>
+    </div>
+    <div class="q-kpi">
+      <span class="q-kpi-label">Trades today</span>
+      <span class="q-kpi-value" id="m2-trade-count-kpi" style="font-size:24px;">0</span>
+      <span class="q-kpi-sub" id="m2-trade-record">No trades yet</span>
+    </div>
+  </div>
+
+  <!-- ── Cascade ladder + Active trade ── -->
+  <div class="q-row cols-3-2">
+
+    <section class="panel">
+      <div class="panel-title-row">
+        <h2>Cascade ladder</h2>
+        <span class="q-chip" id="m2-cascade-state-chip">Idle</span>
+      </div>
+
+      <div class="q-cascade">
+        <div class="q-cascade-left">
+          <div class="q-cascade-header">
+            <div class="q-cascade-state">
+              <span class="q-cascade-state-label">State</span>
+              <span class="q-cascade-state-val" id="m2-ladder-state">Running</span>
+            </div>
+            <span class="q-mute q-tnum" id="m2-ladder-pnl">+0.0%</span>
+          </div>
+
+          <div class="q-ladder" id="m2-ladder">
+            <div class="q-ladder-axis"></div>
+            <div class="q-ladder-fill" id="m2-ladder-fill" style="bottom: 50%; top: 50%;"></div>
+            <div class="q-ladder-cursor" id="m2-ladder-cursor" data-pnl="0%" style="bottom: 50%;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="q-vote-row">
+            <span class="q-vote-title">Current vote</span>
+            <div class="q-vote-slots" id="m2-vote-slots">
+              <span class="q-vote-slot" id="m2-vote-0">—</span>
+              <span class="q-vote-slot" id="m2-vote-1">—</span>
+              <span class="q-vote-slot" id="m2-vote-2">—</span>
+            </div>
+            <span style="font-size:12px; color:var(--q-fg-dim);" id="m2-vote-meta">awaiting trigger</span>
+          </div>
+
+          <div class="q-vote-row">
+            <span class="q-vote-title">Classifier P(moonshot)</span>
+            <span class="q-mono" id="m2-classifier-p" style="font-size:22px; color:var(--q-fg); font-weight:600; letter-spacing:-0.02em;">—</span>
+          </div>
+
+          <div class="q-vote-row">
+            <span class="q-vote-title">Position</span>
+            <span class="q-mono" id="m2-cascade-split" style="font-size:14px; color:var(--q-fg); font-weight:500;">100% open</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title-row">
+        <h2>Active trade</h2>
+        <span class="q-chip" id="m2-trade-chip">None</span>
+      </div>
+
+      <div id="m2-active-trade" style="display:none">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:18px;">
+            <span id="m2-trade-symbol" style="font-size:18px; font-weight:600; letter-spacing:-0.01em; color:#fff; font-family:var(--q-mono);">—</span>
+            <span class="q-tag" id="m2-trade-direction">—</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div>
+              <div style="font-size:12px; color:var(--q-fg-dim);">P&L</div>
+              <div style="font-size:24px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;" id="m2-trade-pnl-pct">—</div>
+              <div style="font-size:13px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;" id="m2-trade-pnl">—</div>
+            </div>
+            <div>
+              <div style="font-size:12px; color:var(--q-fg-dim);">Current</div>
+              <div style="font-size:24px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;" id="m2-trade-mid">—</div>
+              <div style="font-size:13px; color:var(--q-fg-dim); font-variant-numeric:tabular-nums;" id="m2-trade-entry">—</div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0; margin-top:20px; border-top:1px solid var(--q-line); padding-top:16px;">
+            <div>
+              <div style="font-size:11px; color:var(--q-fg-dim);">Contracts</div>
+              <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;" id="m2-trade-contracts">—</div>
+            </div>
+            <div>
+              <div style="font-size:11px; color:var(--q-fg-dim);">Elapsed</div>
+              <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;" id="m2-trade-elapsed">—</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11px; color:var(--q-fg-dim);">MFE</div>
+              <div style="font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; color:var(--q-up);" id="m2-trade-mfe">—</div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:8px; margin-top:20px;">
+            <button class="q-btn q-down" onclick="m2ForceExit(100)">Exit 100%</button>
+            <button class="q-btn q-sm q-down" onclick="m2ForceExit(75)">75%</button>
+            <button class="q-btn q-sm q-down" onclick="m2ForceExit(50)">50%</button>
+            <button class="q-btn q-sm q-down" onclick="m2ForceExit(25)">25%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="algo-no-position" id="m2-no-position" style="padding: 60px 0; text-align:center;">
+        <div style="font-size:14px; color:var(--q-fg-dim);">No active position</div>
+        <div style="font-size:12px; color:var(--q-fg-mute); margin-top:6px;" id="m2-next-window">Awaiting next entry window</div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ── Live P&L chart ── -->
+  <section class="panel">
+    <div class="panel-title-row">
+      <h2>P&L trajectory</h2>
+      <span style="font-size:12px; color:var(--q-fg-dim);" id="m2-chart-status">Awaiting trade</span>
+    </div>
+    <div class="q-chart-wrap">
+      <canvas id="m2-pnl-chart" class="q-chart-canvas" width="2000" height="280"></canvas>
+      <div class="q-chart-overlay">P&L vs minutes since entry</div>
+      <div class="q-chart-overlay-pnl" id="m2-chart-pnl">—</div>
+    </div>
+  </section>
+
+  <!-- ── Recent trades ── -->
+  <section class="panel">
+    <div class="panel-title-row">
+      <h2>Recent trades</h2>
+      <span style="font-size:12px; color:var(--q-fg-dim);" id="m2-trade-count">0 trades</span>
+    </div>
+    <div class="model-trade-table-wrap">
+      <table class="model-trade-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Direction</th>
+            <th>Symbol</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>P&L</th>
+            <th>P&L %</th>
+            <th>MFE</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="m2-trade-log">
+          <tr class="model-trade-empty"><td colspan="9" style="text-align:center; padding:32px; color:var(--q-fg-dim);">No trades yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+<script src="/static/ws.js?v=5"></script>
+<script src="/static/app.js?v=241"></script>
+<script src="/static/cascade-ladder.js?v=6"></script>
+<script src="/static/model001.js?v=18"></script>
+</body>
+</html>

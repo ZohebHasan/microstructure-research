@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Issues — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <style>
+    .issues-shell { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    .issues-empty {
+      padding: 48px; text-align: center; color: #6e7682;
+      border: 1px dashed #2a3038; border-radius: 8px;
+    }
+    .issues-empty strong { color: #00e676; font-size: 18px; }
+    .issue-card {
+      border-left: 4px solid;
+      background: #161a20;
+      padding: 16px 20px;
+      margin-bottom: 12px;
+      border-radius: 4px;
+    }
+    .issue-card.sev-CRIT { border-color: #ff1744; }
+    .issue-card.sev-WARN { border-color: #f5a623; }
+    .issue-card.sev-INFO { border-color: #3ea6ff; }
+    .issue-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 12px; margin-bottom: 6px;
+    }
+    .issue-title { font-weight: 600; font-size: 16px; }
+    .issue-meta { color: #6e7682; font-size: 12px; white-space: nowrap; }
+    .issue-sev-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 3px;
+      font-size: 11px; font-weight: 700; margin-right: 8px;
+      letter-spacing: 0.5px;
+    }
+    .sev-CRIT .issue-sev-badge { background: #ff1744; color: #fff; }
+    .sev-WARN .issue-sev-badge { background: #f5a623; color: #000; }
+    .sev-INFO .issue-sev-badge { background: #3ea6ff; color: #000; }
+    .issue-body { color: #aab1ba; font-size: 14px; line-height: 1.5; margin-top: 4px; }
+    .issue-action {
+      margin-top: 10px; display: inline-block; padding: 6px 14px;
+      background: #2a3038; border: 1px solid #3a4048; color: #eee;
+      border-radius: 4px; cursor: pointer; font-size: 13px;
+    }
+    .issue-action:hover { background: #3a4048; }
+    .issues-header-row {
+      display: flex; align-items: baseline; gap: 16px; margin-bottom: 20px;
+    }
+    .issues-count {
+      color: #6e7682; font-size: 14px;
+    }
+    .issues-count.has-issues { color: #ff8a65; }
+  </style>
+</head>
+<body class="q-page">
+
+{% include "header.html" %}
+
+<main class="issues-shell">
+  <div class="issues-header-row">
+    <h1 style="margin:0">issues</h1>
+    <span class="issues-count" id="issues-count">checking…</span>
+  </div>
+
+  <div id="issues-empty" class="issues-empty" style="display:none;">
+    <strong>✓ All clear</strong>
+    <div style="margin-top:8px; font-size:13px;">No active issues. The system will list any here as soon as something degrades.</div>
+  </div>
+
+  <div id="issues-list"></div>
+</main>
+
+<script src="/static/ws.js?v=5"></script>
+<script>
+function _ageStr(seconds) {
+  if (seconds == null) return "";
+  if (seconds < 60) return `${Math.floor(seconds)}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return `${h}h ${m}m`;
+}
+
+// Fed by the WS `issues` event. Was a 3s GET poll; server pushes the
+// list through the bus and the subscriber below renders on each frame.
+function _refreshIssues() {
+  const d = window.wsStore && window.wsStore.issues_data;
+  if (!d) return;
+  const list = document.getElementById("issues-list");
+  const empty = document.getElementById("issues-empty");
+  const count = document.getElementById("issues-count");
+
+  if (!d.issues || d.issues.length === 0) {
+    list.innerHTML = "";
+    empty.style.display = "";
+    count.textContent = "0 active";
+    count.classList.remove("has-issues");
+    return;
+  }
+
+  empty.style.display = "none";
+  count.textContent = `${d.issues.length} active`;
+  count.classList.add("has-issues");
+
+  // F-UI-001: escape every interpolated field. Issues come from broker
+  // error strings, SQL row contents, traceback messages — any of which
+  // can contain `<`, `>`, `'`, `"`. Without escaping, a single `'` in
+  // `endpoint` breaks out of the inline `onclick` string and any HTML
+  // in `body`/`title` renders as live DOM. Also sort by severity so a
+  // CRIT can never be hidden below WARN/INFO (F-UI-002).
+  const _esc = s => String(s ?? "")
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  const _sevRank = s => ({CRIT: 0, CRITICAL: 0, HIGH: 1, WARN: 2, INFO: 3}[String(s).toUpperCase()] ?? 9);
+  const sorted = [...d.issues].sort((a, b) => _sevRank(a.severity) - _sevRank(b.severity));
+  list.innerHTML = sorted.map(iss => {
+    const action = iss.action
+      ? `<div><button class="issue-action" data-endpoint="${_esc(iss.action.endpoint)}">${_esc(iss.action.label)}</button></div>`
+      : "";
+    return `
+      <div class="issue-card sev-${_esc(iss.severity)}">
+        <div class="issue-head">
+          <div>
+            <span class="issue-sev-badge">${_esc(iss.severity)}</span>
+            <span class="issue-title">${_esc(iss.title)}</span>
+          </div>
+          <span class="issue-meta">open ${_esc(_ageStr(iss.open_seconds))} · ${_esc(iss.category)}</span>
+        </div>
+        <div class="issue-body">${_esc(iss.body)}</div>
+        ${action}
+      </div>
+    `;
+  }).join("");
+  // Wire delegated click handler — no inline onclick (CSP-safe + no
+  // injection surface).
+  list.querySelectorAll("button.issue-action").forEach(btn => {
+    btn.addEventListener("click", () => _runAction(btn.dataset.endpoint));
+  });
+}
+
+async function _runAction(endpoint) {
+  try {
+    await fetch(endpoint, { method: "POST" });
+    // Server will push a fresh `issues` event within ~1s — no manual
+    // refetch needed.
+  } catch (e) {
+    alert("Action failed: " + e);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  function _wire() {
+    if (typeof window.WSClient === "undefined") {
+      setTimeout(_wire, 50);
+      return;
+    }
+    window.WSClient.addRenderer(function(store, t) {
+      if (t === "issues" || t === "hello" || t === "sse_fallback") {
+        _refreshIssues();
+      }
+    });
+    if (window.WSClient && !window.WSClient.metrics.connected
+        && window.WSClient.metrics.connectAttempts === 0) {
+      window.WSClient.connect();
+    }
+  }
+  _wire();
+});
+</script>
+
+</body>
+</html>

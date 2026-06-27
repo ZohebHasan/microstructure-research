@@ -1,0 +1,84 @@
+body.q-page.sys-page {
+  background: var(--color-bg) !important;
+  padding: 16px !important;
+  gap: 12px !important;
+}
+.sys-main { display: flex; flex-direction: column; gap: 12px; }
+
+.sys-page .dash-metric,
+.sys-page .dash-card {
+  background: var(--color-surface-1) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-inset-top) !important;
+}
+
+.sys-strip-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+@media (max-width: 1200px) { .sys-strip-7 { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 720px) { .sys-strip-7 { grid-template-columns: repeat(2, 1fr); } }
+
+.sys-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 900px) { .sys-grid-2 { grid-template-columns: 1fr; } }
+
+.sys-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.sys-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.sys-row > :first-child { color: var(--dim); }
+.sys-row > :last-child { color: var(--text); text-align: right; }
+.sys-row:last-child { border-bottom: none; }
+
+.sys-subtitle {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+
+.sys-models {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 720px) { .sys-models { grid-template-columns: 1fr; } }
+.sys-model {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--color-surface-tint);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.sys-model-name {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+
+.sys-tsla-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 900px) { .sys-tsla-row { grid-template-columns: repeat(3, 1fr); } }

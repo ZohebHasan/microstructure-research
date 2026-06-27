@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="apple-touch-icon" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mostafa Hasan" />
+  <meta name="theme-color" content="#000000" />
+  <title>Mostafa Hasan</title>
+  <style>
+    :root {
+      --apple-stack: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                     "Inter", "Helvetica Neue", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+      --up: #30d158;
+      --down: #ff453a;
+      --warn: #ff9f0a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      background: #000;
+      color: #f5f5f7;
+      font-family: var(--apple-stack);
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overscroll-behavior-y: contain;
+    }
+    body {
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
+    }
+
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 20px 14px;
+    }
+    .brand-name {
+      font-weight: 500;
+      font-size: 17px;
+      letter-spacing: -0.015em;
+      color: #fff;
+      text-decoration: none;
+    }
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: rgba(245,245,247,0.4);
+    }
+    .dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: rgba(245,245,247,0.3);
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .dot.online { background: var(--up); }
+    .dot.offline { background: var(--down); }
+    .dot.warn { background: var(--warn); }
+
+    .modes {
+      display: flex;
+      gap: 16px;
+      padding: 0 20px 10px;
+      font-size: 11px;
+      color: rgba(245,245,247,0.4);
+    }
+    .mode { text-transform: lowercase; }
+    .mode.live { color: var(--down); font-weight: 500; }
+
+    .section {
+      padding: 24px 20px 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: lowercase;
+      color: rgba(245,245,247,0.35);
+      margin-bottom: 14px;
+    }
+
+    .pos-symbol {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 500;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+    .pos-direction {
+      font-size: 11px;
+      text-transform: lowercase;
+      letter-spacing: 0.04em;
+      color: rgba(245,245,247,0.55);
+      margin-left: 8px;
+    }
+    .pos-direction.long { color: var(--up); }
+    .pos-direction.short { color: var(--down); }
+
+    .pnl-block {
+      margin: 16px 0 22px;
+    }
+    .pnl-pct {
+      font-size: 56px;
+      font-weight: 300;
+      letter-spacing: -0.035em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: #fff;
+    }
+    .pnl-pct.up { color: var(--up); }
+    .pnl-pct.down { color: var(--down); }
+    .pnl-dollar {
+      margin-top: 6px;
+      font-size: 16px;
+      font-weight: 400;
+      color: rgba(245,245,247,0.55);
+      font-variant-numeric: tabular-nums;
+    }
+    .pnl-meta {
+      margin-top: 10px;
+      display: flex;
+      gap: 20px;
+      font-size: 12px;
+      color: rgba(245,245,247,0.45);
+      font-variant-numeric: tabular-nums;
+    }
+    .pnl-meta span strong { color: #fff; font-weight: 500; }
+
+    .empty {
+      padding: 28px 0 18px;
+      color: rgba(245,245,247,0.35);
+      font-size: 14px;
+    }
+
+    .exit-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .exit-full {
+      display: block;
+      width: 100%;
+    }
+    button.exit, button.halt, button.entry {
+      font-family: var(--apple-stack);
+      font-weight: 500;
+      font-size: 14px;
+      letter-spacing: 0;
+      color: #fff;
+      background: transparent;
+      border: 1px solid rgba(255,69,58,0.5);
+      border-radius: 12px;
+      padding: 14px 0;
+      cursor: pointer;
+      min-height: 48px;
+      text-transform: lowercase;
+      -webkit-appearance: none;
+      transition: background .15s ease;
+    }
+    button.exit:active { background: rgba(255,69,58,0.15); }
+    button.exit.full {
+      background: var(--down);
+      color: #000;
+      border-color: var(--down);
+      font-weight: 600;
+    }
+    button.exit.full:active { opacity: 0.85; }
+
+    button.halt {
+      width: 100%;
+      margin-top: 14px;
+      border-color: rgba(255,159,10,0.5);
+      color: var(--warn);
+    }
+    button.halt:active { background: rgba(255,159,10,0.12); }
+    button.halt.halted {
+      border-color: var(--up);
+      color: var(--up);
+    }
+
+    button.entry {
+      width: 100%;
+      border-color: rgba(48,209,88,0.5);
+      color: var(--up);
+      margin-top: 14px;
+    }
+    button.entry:active { background: rgba(48,209,88,0.12); }
+
+    .footer {
+      padding: 24px 20px 32px;
+      text-align: center;
+      font-size: 10px;
+      color: rgba(245,245,247,0.25);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      margin-top: 24px;
+    }
+    .footer a {
+      color: rgba(245,245,247,0.55);
+      text-decoration: none;
+    }
+
+    /* Tablet — slightly wider but still single column */
+    @media (min-width: 600px) {
+      body { max-width: 540px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="brand">
+    <a href="/m" class="brand-name">Mostafa Hasan</a>
+    <div class="brand-meta">
+      <span><span class="dot" id="ibkr-dot"></span><span id="ibkr-label">connecting</span></span>
+      <a href="/dashboard?desktop=1" style="color:rgba(245,245,247,0.5); text-decoration:none;">desktop</a>
+    </div>
+  </div>
+
+  <div class="modes">
+    <span class="mode" id="manual-mode">manual: —</span>
+    <span class="mode" id="algo-mode">algo: —</span>
+  </div>
+
+  <!-- Manual position -->
+  <div class="section">
+    <div class="section-label">manual</div>
+    <div id="manual-block">
+      <div class="empty">no active position</div>
+    </div>
+  </div>
+
+  <!-- Model 001 position -->
+  <div class="section">
+    <div class="section-label">model 001</div>
+    <div id="model-block">
+      <div class="empty">idle · awaiting entry window</div>
+    </div>
+    <button class="halt" id="halt-btn" onclick="toggleHalt()">halt</button>
+  </div>
+
+  <div class="footer">
+    &copy; 2026 Mostafa Hasan
+    &nbsp;·&nbsp;
+    <a href="#" onclick="logout(); return false;">log out</a>
+  </div>
+
+<script>
+async function fetchJson(url, opts) {
+  try {
+    const r = await fetch(url, opts);
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+function fmtPct(p) {
+  if (p == null || isNaN(p)) return '—';
+  const sign = p >= 0 ? '+' : '';
+  return sign + (p).toFixed(1) + '%';
+}
+function fmtDollar(d) {
+  if (d == null || isNaN(d)) return '—';
+  const sign = d >= 0 ? '+' : '−';
+  return sign + '$' + Math.abs(d).toFixed(0);
+}
+
+function pnlClass(p) {
+  if (p == null) return '';
+  if (p > 0.01) return 'up';
+  if (p < -0.01) return 'down';
+  return '';
+}
+
+async function refreshAll() {
+  // System status (IBKR + mode)
+  const sys = await fetchJson('/api/system/status', { cache: 'no-store' });
+  const dot = document.getElementById('ibkr-dot');
+  const label = document.getElementById('ibkr-label');
+  if (sys && sys.ibkr_connected) {
+    if (sys.l2_healthy) { dot.className = 'dot online'; label.textContent = 'live'; }
+    else { dot.className = 'dot warn'; label.textContent = 'stale'; }
+  } else {
+    dot.className = 'dot offline'; label.textContent = 'offline';
+  }
+
+  // Modes
+  const m = await fetchJson('/api/manual/mode');
+  if (m) {
+    const el = document.getElementById('manual-mode');
+    el.textContent = m.live ? 'manual: live' : 'manual: paper';
+    el.className = 'mode' + (m.live ? ' live' : '');
+  }
+  const a = await fetchJson('/api/algo/paper-mode');
+  if (a) {
+    const el = document.getElementById('algo-mode');
+    el.textContent = a.paper_mode ? 'algo: paper' : 'algo: live';
+    el.className = 'mode' + (!a.paper_mode ? ' live' : '');
+  }
+
+  // Manual position
+  const pos = await fetchJson('/api/position');
+  const mblock = document.getElementById('manual-block');
+  if (pos && pos.active) {
+    const cls = pnlClass(pos.pnl_pct);
+    const pnlDol = pos.contracts_broker && pos.avg_price
+      ? (pos.current_price - pos.avg_price) * pos.contracts_broker * 100
+      : null;
+    mblock.innerHTML = `
+      <div><span class="pos-symbol">${pos.option_symbol}</span><span class="pos-direction ${pos.direction}">${pos.direction}</span></div>
+      <div class="pnl-block">
+        <div class="pnl-pct ${cls}">${fmtPct(pos.pnl_pct)}</div>
+        <div class="pnl-dollar">${fmtDollar(pnlDol)}</div>
+        <div class="pnl-meta">
+          <span><strong>${pos.current_price.toFixed(2)}</strong> · current</span>
+          <span><strong>${pos.avg_price.toFixed(2)}</strong> · entry</span>
+          <span><strong>${pos.contracts_broker}</strong> · ct</span>
+        </div>
+      </div>
+      <div class="exit-row">
+        <button class="exit" onclick="manualExit(25)">25%</button>
+        <button class="exit" onclick="manualExit(50)">50%</button>
+        <button class="exit" onclick="manualExit(75)">75%</button>
+      </div>
+      <button class="exit full exit-full" onclick="manualExit(100)">exit position</button>
+    `;
+  } else {
+    mblock.innerHTML = `<div class="empty">no active position</div>`;
+  }
+
+  // Model 001 position + halt state
+  const m1 = await fetchJson('/api/model001/status');
+  const block = document.getElementById('model-block');
+  if (m1 && m1.position_active && m1.position) {
+    const p = m1.position;
+    const cls = pnlClass(p.pnl_pct);
+    block.innerHTML = `
+      <div><span class="pos-symbol">${p.symbol || ''}</span><span class="pos-direction ${p.direction || ''}">${p.direction || ''}</span></div>
+      <div class="pnl-block">
+        <div class="pnl-pct ${cls}">${fmtPct(p.pnl_pct)}</div>
+        <div class="pnl-dollar">${fmtDollar(p.pnl_dollar)}</div>
+        <div class="pnl-meta">
+          <span><strong>${(p.current_mid || 0).toFixed(2)}</strong> · current</span>
+          <span><strong>${(p.entry_price || 0).toFixed(2)}</strong> · entry</span>
+          <span><strong>${p.contracts || 0}</strong> · ct</span>
+        </div>
+      </div>
+      <div class="exit-row">
+        <button class="exit" onclick="m1Exit(25)">25%</button>
+        <button class="exit" onclick="m1Exit(50)">50%</button>
+        <button class="exit" onclick="m1Exit(75)">75%</button>
+      </div>
+      <button class="exit full exit-full" onclick="m1Exit(100)">exit position</button>
+    `;
+  } else {
+    const bp = m1 && m1.paper_bp ? '$' + m1.paper_bp.toLocaleString() : '';
+    block.innerHTML = `<div class="empty">idle · ${bp}</div>`;
+  }
+  // Halt state
+  const halt = await fetchJson('/api/model001/halt');
+  if (halt) {
+    const btn = document.getElementById('halt-btn');
+    if (halt.halted) {
+      btn.textContent = 'resume';
+      btn.classList.add('halted');
+    } else {
+      btn.textContent = 'halt';
+      btn.classList.remove('halted');
+    }
+  }
+}
+
+async function manualExit(pct) {
+  if (pct >= 100 && !confirm('Exit entire position?')) return;
+  const r = await fetch('/api/exit', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ exit_pct: pct }),
+  });
+  refreshAll();
+}
+
+async function m1Exit(pct) {
+  if (pct >= 100 && !confirm('Force-exit model 001?')) return;
+  await fetch('/api/model001/force-exit', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ pct: pct }),
+  });
+  refreshAll();
+}
+
+async function toggleHalt() {
+  const halt = await fetchJson('/api/model001/halt');
+  const next = !(halt && halt.halted);
+  if (next && !confirm('Halt all model 001 entries?')) return;
+  await fetch('/api/model001/halt', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ halted: next }),
+  });
+  refreshAll();
+}
+
+async function logout() {
+  const f = document.createElement('form');
+  f.method = 'POST'; f.action = '/logout';
+  document.body.appendChild(f); f.submit();
+}
+
+refreshAll();
+setInterval(refreshAll, 2000);
+</script>
+</body>
+</html>

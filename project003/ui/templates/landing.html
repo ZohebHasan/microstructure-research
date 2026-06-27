@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Mostafa Hasan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --apple-stack: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                     "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --bg:           #000;
+      --fg:           #fff;
+      --fg-soft:      rgba(255, 255, 255, 0.85);
+      --fg-dim:       rgba(255, 255, 255, 0.35);
+      --fg-mute:      rgba(255, 255, 255, 0.28);
+      --btn-bd:       rgba(255, 255, 255, 0.25);
+      --btn-bd-hover: rgba(255, 255, 255, 0.6);
+      --btn-bg-hover: rgba(255, 255, 255, 0.04);
+      --toggle-bg:    rgba(255, 255, 255, 0.06);
+      --toggle-bd:    rgba(255, 255, 255, 0.16);
+    }
+    [data-theme="light"] {
+      --bg:           #f7f7f8;
+      --fg:           #1c1c1e;
+      --fg-soft:      rgba(28, 28, 30, 0.85);
+      --fg-dim:       rgba(28, 28, 30, 0.45);
+      --fg-mute:      rgba(28, 28, 30, 0.30);
+      --btn-bd:       rgba(28, 28, 30, 0.22);
+      --btn-bd-hover: rgba(28, 28, 30, 0.55);
+      --btn-bg-hover: rgba(28, 28, 30, 0.04);
+      --toggle-bg:    rgba(0, 0, 0, 0.04);
+      --toggle-bd:    rgba(0, 0, 0, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--apple-stack);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      letter-spacing: -0.01em;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;   /* respects mobile browser chrome (address bar) */
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 40px;
+    }
+    .logo {
+      font-family: var(--apple-stack);
+      font-weight: 500;
+      font-size: 18px;
+      letter-spacing: -0.015em;
+      color: var(--fg);
+      text-decoration: none;
+    }
+    .header-right {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .theme-toggle {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px; border-radius: 999px;
+      background: var(--toggle-bg); color: var(--fg);
+      border: 1px solid var(--toggle-bd); cursor: pointer; padding: 0;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .theme-toggle:hover { background: var(--toggle-bd); }
+    .theme-toggle svg { width: 16px; height: 16px; display: block; }
+    [data-theme="light"] .theme-toggle .icon-sun  { display: none; }
+    [data-theme="light"] .theme-toggle .icon-moon { display: block; }
+    .theme-toggle .icon-sun  { display: block; }
+    .theme-toggle .icon-moon { display: none; }
+    .login-btn {
+      font-family: var(--apple-stack);
+      font-weight: 400;
+      font-size: 13px;
+      letter-spacing: -0.005em;
+      color: var(--fg);
+      text-decoration: none;
+      padding: 8px 18px;
+      border: 1px solid var(--btn-bd);
+      border-radius: 999px;
+      transition: border-color .2s ease, background .2s ease;
+    }
+    .login-btn:hover {
+      border-color: var(--btn-bd-hover);
+      background: var(--btn-bg-hover);
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-rows: 1.4fr auto 1.4fr auto 0.25fr;
+      justify-items: center;
+      align-items: center;
+      padding: 0 32px;
+    }
+    .tagline {
+      grid-row: 2;
+      font-family: var(--apple-stack);
+      font-weight: 300;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+      color: var(--fg-soft);
+      text-transform: lowercase;
+      text-align: center;
+    }
+
+    .companies {
+      grid-row: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+    }
+    .companies-label {
+      font-family: var(--apple-stack);
+      font-weight: 500;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: lowercase;
+      color: var(--fg-dim);
+      margin: 0;
+      padding: 0;
+      line-height: 1;
+    }
+    .companies-row {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+    }
+    .company-logo {
+      width: auto;
+      height: 70px;
+      max-width: none;
+      display: block;
+      opacity: 0.9;
+      margin: 0;
+      padding: 0;
+      transition: opacity .2s ease;
+    }
+    .company-logo:hover { opacity: 1; }
+    /* Show the right logo for the current theme. */
+    .logo-for-light { display: none; }
+    .logo-for-dark  { display: block; }
+    [data-theme="light"] .logo-for-dark  { display: none; }
+    [data-theme="light"] .logo-for-light { display: block; }
+
+    footer {
+      padding: 14px 24px 18px;
+      text-align: center;
+      font-family: var(--apple-stack);
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--fg-mute);
+      letter-spacing: 0;
+    }
+
+    @media (max-width: 600px) {
+      header  { padding: 18px 22px; }
+      .logo   { font-size: 16px; }
+      .login-btn { font-size: 12px; padding: 7px 14px; }
+      .tagline { font-size: 16px; }
+      main { padding: 0 24px; }
+      .company-logo { height: 60px; }
+      footer { padding: 12px 22px 14px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">Mostafa Hasan</a>
+    <div class="header-right">
+      <button type="button" class="theme-toggle" onclick="toggleTheme()"
+              title="Toggle light / dark theme" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+      <a href="/login" class="login-btn">Log in</a>
+    </div>
+  </header>
+
+  <main>
+    <p class="tagline">we create meta.</p>
+
+    <div class="companies">
+      <span class="companies-label">companies</span>
+      <div class="companies-row">
+        <img src="/static/nivora-research-dark.png?v=1" alt="Nivora Research"
+             class="company-logo logo-for-dark" />
+        <img src="/static/nivora-research-light.png?v=1" alt="Nivora Research"
+             class="company-logo logo-for-light" />
+      </div>
+    </div>
+  </main>
+
+  <footer>&copy; 2026 Mostafa Hasan</footer>
+</body>
+</html>

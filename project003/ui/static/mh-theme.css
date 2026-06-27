@@ -1,0 +1,802 @@
+/* ============================================================
+   MH-THEME — strict minimalist black/white
+   Rules:
+     • borders only when ABSOLUTELY necessary (input fields, pills with status)
+     • backgrounds only when ABSOLUTELY necessary (button fill, pill status)
+     • no panel boxes — content flows directly on black
+     • separation by whitespace, not by lines
+   Functional colors only (preserved):
+     #30d158 up   #ff453a down   #ff9f0a warn
+   ============================================================ */
+
+/* All --q-* tokens are now aliases of the canonical --color-* tokens
+   defined in theme.css. This eliminates the duplicate-definition
+   conflict that existed between this file and quant.css. */
+body.q-page {
+  --q-bg-0:        var(--color-bg);
+  --q-bg-1:        var(--color-surface-1);
+  --q-bg-2:        var(--color-surface-2);
+  --q-bg-3:        var(--color-surface-3);
+
+  --q-line:        var(--color-border);
+  --q-line-bright: var(--color-border-strong);
+  --q-line-strong: rgba(255,255,255,0.20);
+
+  --q-fg:          var(--color-text);
+  --q-fg-soft:     rgba(245,245,247,0.85);
+  --q-fg-dim:      var(--color-text-dim);
+  --q-fg-mute:     var(--color-text-mute);
+
+  --q-accent:      var(--color-info);
+  --q-accent-soft: var(--color-info-bg);
+  --q-info:        var(--color-info);
+
+  --q-up:          var(--color-pos);
+  --q-down:        var(--color-neg);
+
+  --q-sans: var(--font-sans);
+  --q-mono: var(--font-mono);
+
+  /* Page body styling is now owned by theme.css (single source of
+     truth). The padding/gap defaults here are overridden so individual
+     pages aren't double-padded by both stylesheets. */
+}
+
+body.q-page ::selection { background: rgba(255,255,255,0.18); color: #fff; }
+
+/* ============================================================
+   COMPONENT FRAME — outer panels get one subtle border only.
+   Padding is provided by inner content (legacy CSS) so we don't
+   double-pad and push children into the border.
+   ============================================================ */
+body.q-page .panel,
+body.q-page .q-panel,
+body.q-page .sentiment-bar,
+body.q-page .q-kpi-row {
+  /* Apple dark-mode style: real low-elevation surface (not transparent),
+     1px inset top highlight to suggest light falling on the panel edge. */
+  background: #141416 !important;
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04) !important;
+}
+body.q-page .panel,
+body.q-page .q-panel {
+  padding: 18px 20px !important;
+}
+body.q-page .sentiment-bar { padding: 14px 18px !important; }
+/* Inner sections inside .panel have their own padding from legacy CSS;
+   neutralize horizontal padding so they sit at panel's 20px inset only. */
+body.q-page .panel .pending-orders-section { padding: 8px 0 0 0 !important; }
+body.q-page .panel .acct-trade-list { padding: 0 !important; }
+body.q-page .hdr-opt,
+body.q-page .panel-title-row {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body.q-page .panel-title-row {
+  padding: 0 0 14px 0 !important;
+  border-bottom: 0 !important;
+  margin-bottom: 12px;
+  font-weight: 500 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+  color: var(--q-fg-mute) !important;
+  text-transform: lowercase !important;
+}
+body.q-page .panel-title-row h2 {
+  font-weight: 500 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+  text-transform: lowercase !important;
+  color: var(--q-fg-mute) !important;
+  margin: 0 !important;
+}
+
+/* KPI row: framed container, KPIs have proper interior padding */
+body.q-page .q-kpi-row { gap: 0 !important; padding: 0 !important; }
+body.q-page .q-kpi {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 20px 24px !important;
+}
+body.q-page .q-kpi-label {
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  margin-bottom: 4px;
+}
+body.q-page .q-kpi-value {
+  font-weight: 500 !important;
+  letter-spacing: -0.025em !important;
+}
+
+/* Lists / status rows: no row divider lines */
+body.q-page .algo-status-item,
+body.q-page .q-stat,
+body.q-page tr {
+  border: 0 !important;
+  background: transparent !important;
+}
+body.q-page .algo-status-item { padding: 8px 0 !important; }
+
+/* Tables: no divider lines, hover only on tr */
+body.q-page table { border: 0 !important; background: transparent !important; }
+body.q-page th {
+  background: transparent !important;
+  border: 0 !important;
+  text-transform: lowercase !important;
+  font-weight: 500 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  padding: 6px 12px !important;
+}
+body.q-page td {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 8px 12px !important;
+}
+
+/* ============================================================
+   HEADER — flat, no internal borders, generous spacing
+   ============================================================ */
+body.q-page .header-bar {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  height: auto !important;
+}
+body.q-page .header-left-cluster,
+body.q-page .header-right { gap: 0 !important; }
+
+body.q-page .top-nav { gap: 0 !important; padding: 0 !important; }
+body.q-page .top-nav-link {
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  padding: 8px 14px !important;
+  color: var(--q-fg-mute) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+body.q-page .top-nav-link:hover { color: var(--q-fg) !important; }
+body.q-page .top-nav-link.active {
+  color: var(--q-fg) !important;
+  background: transparent !important;
+}
+body.q-page .top-nav-link.active::before { display: none !important; }
+
+/* Models dropdown — q-page palette overrides */
+body.q-page .top-nav-dropdown-trigger {
+  background: transparent !important;
+  border: 0 !important;
+  cursor: pointer;
+}
+body.q-page .top-nav-dropdown-menu {
+  background: var(--q-bg-2, #15171c) !important;
+  border: 1px solid var(--q-line, #232830) !important;
+  padding: 4px !important;
+  min-width: 130px;
+}
+body.q-page .top-nav-dropdown-item {
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  padding: 6px 12px !important;
+  color: var(--q-fg-mute) !important;
+}
+body.q-page .top-nav-dropdown-item:hover {
+  background: var(--q-bg-1, #1c1f25) !important;
+  color: var(--q-fg) !important;
+}
+body.q-page .top-nav-dropdown-item.active {
+  color: var(--q-fg) !important;
+  background: var(--q-bg-1, #1c1f25) !important;
+}
+
+/* ws pills: only colored when status is functional */
+body.q-page .ws-pills {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 18px !important;
+  gap: 10px !important;
+}
+body.q-page .ws-pill {
+  background: transparent !important;
+  border: 0 !important;
+  font-size: 10px !important;
+  color: var(--q-fg-mute) !important;
+  padding: 0 0 0 12px !important;
+  text-transform: lowercase !important;
+  font-weight: 500 !important;
+}
+body.q-page .ws-pill::before {
+  width: 6px; height: 6px; left: 0; background: var(--q-fg-mute);
+  box-shadow: none !important;
+}
+body.q-page .ws-pill.ws-live { color: var(--q-up) !important; background: transparent !important; }
+body.q-page .ws-pill.ws-live::before { background: var(--q-up); }
+body.q-page .ws-pill.ws-connected { color: var(--q-warn) !important; background: transparent !important; }
+body.q-page .ws-pill.ws-connected::before { background: var(--q-warn); }
+body.q-page .ws-pill.ws-error { color: var(--q-down) !important; background: transparent !important; }
+body.q-page .ws-pill.ws-error::before { background: var(--q-down); }
+body.q-page .ws-pill.ws-starting { color: var(--q-fg-mute) !important; background: transparent !important; }
+
+/* Header balances: no borders, no background */
+body.q-page .hdr-balances {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 16px !important;
+}
+body.q-page .hdr-bal {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  color: var(--q-fg-dim) !important;
+}
+body.q-page .hdr-bal-name {
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  text-transform: lowercase !important;
+}
+body.q-page .hdr-bal span:not(.hdr-bal-name) {
+  color: var(--q-fg) !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+body.q-page .hdr-bal-change {
+  color: var(--q-fg-mute) !important;
+  background: transparent !important;
+  border: 0 !important;
+  font-size: 11px !important;
+}
+body.q-page .hdr-bal-change.up   { color: var(--q-up) !important; }
+body.q-page .hdr-bal-change.down { color: var(--q-down) !important; }
+body.q-page .hdr-hide-btn {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 9px !important;
+  padding: 0 8px !important;
+}
+
+/* Mode toggle labels */
+body.q-page .paper-toggle {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 18px !important;
+  gap: 10px !important;
+}
+body.q-page .paper-toggle-label {
+  color: var(--q-fg-dim) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+}
+body.q-page .paper-toggle-label.mode-paper { color: var(--q-fg-dim) !important; }
+body.q-page .paper-toggle-label.mode-live  { color: var(--q-down) !important; }
+
+/* Brand bar — matches landing/login exactly: logo left, pill log out right */
+body.q-page .brand-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px 24px 16px;   /* body has 24px around; +16 horiz → 40 total to match login */
+  background: transparent !important;
+  border: 0 !important;
+}
+body.q-page .brand-logo {
+  font-family: var(--q-sans) !important;
+  font-weight: 500 !important;
+  font-size: 18px !important;
+  letter-spacing: -0.015em !important;
+  color: #fff !important;
+  text-decoration: none !important;
+}
+body.q-page .brand-logout { margin: 0; padding: 0; }
+body.q-page .brand-logout button {
+  font-family: var(--q-sans) !important;
+  font-weight: 400 !important;
+  font-size: 13px !important;
+  letter-spacing: -0.005em !important;
+  color: #fff !important;
+  background: transparent !important;
+  text-decoration: none !important;
+  padding: 8px 18px !important;
+  border: 1px solid rgba(255,255,255,0.25) !important;
+  border-radius: 999px !important;
+  cursor: pointer;
+  text-transform: lowercase !important;
+  transition: border-color .2s ease, background .2s ease;
+}
+body.q-page .brand-logout button:hover {
+  border-color: rgba(255,255,255,0.6) !important;
+  background: rgba(255,255,255,0.04) !important;
+}
+
+/* ============================================================
+   TSLA SENTIMENT BAR — flat, no boxes
+   ============================================================ */
+body.q-page .sentiment-bar {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+body.q-page .header-tsla {
+  font-size: 28px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.025em !important;
+}
+
+body.q-page .sent-preview-tag,
+body.q-page .sent-pill {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-dim) !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  font-weight: 500 !important;
+  font-size: 11px !important;
+  padding: 0 !important;
+}
+body.q-page .sent-preview-tag.live { color: var(--q-up) !important; background: transparent !important; }
+body.q-page .sent-preview-tag.warning { color: var(--q-warn) !important; background: transparent !important; }
+body.q-page .sent-preview-tag.error { color: var(--q-down) !important; background: transparent !important; }
+
+/* L2 strip: keep bottom hairline ONLY (visual anchor for the price block) */
+body.q-page .l2-strip {
+  background: transparent !important;
+  border-top: 1px solid var(--q-line) !important;
+  border-bottom: 0 !important;
+  padding: 12px 0 0 0 !important;
+}
+body.q-page .l2-cell {
+  background: transparent !important;
+  border: 0 !important;
+}
+body.q-page .l2-label {
+  color: var(--q-fg-mute) !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  font-weight: 500 !important;
+}
+body.q-page .l2-imbalance-bar {
+  background: rgba(255,255,255,0.06) !important;
+}
+body.q-page .l2-imb-fill { background: #fff !important; }
+body.q-page .flow-track { background: rgba(255,255,255,0.06) !important; }
+body.q-page .flow-fill { background: var(--q-up) !important; }
+body.q-page .flow-fill.bearish { background: var(--q-down) !important; }
+
+/* Option header rows */
+body.q-page .hdr-opt {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+body.q-page .hdr-opt-tag {
+  background: transparent !important;
+  color: var(--q-fg-dim) !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  padding: 0 !important;
+  font-weight: 500 !important;
+}
+body.q-page .hdr-opt-call .hdr-opt-tag { color: var(--q-up) !important; background: transparent !important; }
+body.q-page .hdr-opt-put .hdr-opt-tag { color: var(--q-down) !important; background: transparent !important; }
+body.q-page .hdr-opt-osi {
+  border-top: 0 !important;
+  color: var(--q-fg-mute) !important;
+}
+
+/* ============================================================
+   FORMS — buttons fill (white pill), inputs hairline only
+   ============================================================ */
+body.q-page button,
+body.q-page .btn {
+  font-family: var(--q-sans) !important;
+  font-weight: 500 !important;
+}
+body.q-page input[type="text"],
+body.q-page input[type="number"],
+body.q-page input[type="password"],
+body.q-page select,
+body.q-page textarea {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--q-line-bright) !important;
+  border-radius: 0 !important;
+  color: var(--q-fg) !important;
+  font-family: var(--q-sans) !important;
+  padding: 6px 0 !important;
+}
+body.q-page input[type="text"]:focus,
+body.q-page input[type="number"]:focus,
+body.q-page input[type="password"]:focus,
+body.q-page select:focus,
+body.q-page textarea:focus {
+  outline: none !important;
+  border-bottom-color: var(--q-fg) !important;
+}
+
+/* Status dots: monochrome ring, colored only when functional */
+body.q-page .status-dot,
+body.q-page .indicator-dot { background: var(--q-fg-mute) !important; }
+body.q-page .status-dot.online,
+body.q-page .indicator-dot.up,
+body.q-page .indicator-dot.live { background: var(--q-up) !important; }
+body.q-page .status-dot.offline,
+body.q-page .indicator-dot.down,
+body.q-page .indicator-dot.error { background: var(--q-down) !important; }
+body.q-page .status-dot.warn,
+body.q-page .indicator-dot.warn { background: var(--q-warn) !important; }
+
+/* Cascade ladder fills: white instead of purple */
+body.q-page .cascade-bar-fill,
+body.q-page .ladder-fill { background: #fff !important; }
+
+/* Exit block: same spacing as entry's position-size group */
+body.q-page .exit-block {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+body.q-page .exit-block .field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--q-fg-dim);
+  letter-spacing: 0.005em;
+  text-transform: lowercase;
+  margin: 0;
+}
+body.q-page .exit-block .pct-row {
+  margin: 0;
+}
+body.q-page .exit-block .custom-row {
+  margin: 0;
+}
+body.q-page .exit-block #btn-exit-execute {
+  margin-top: 8px;
+  width: 100%;
+}
+
+/* Pending-order: indeterminate progress + pulse + live timer */
+body.q-page .po-progress-track {
+  height: 3px !important;
+  background: rgba(255,255,255,0.06) !important;
+  border-radius: 1.5px !important;
+  overflow: hidden !important;
+  position: relative;
+}
+body.q-page .po-progress-track .po-progress-fill {
+  background: rgba(255,255,255,0.55) !important;
+  height: 100% !important;
+  border-radius: 1.5px !important;
+  transition: width .15s ease;
+}
+body.q-page .po-progress-track.po-progress-indeterminate .po-progress-fill {
+  position: absolute;
+  width: 30% !important;
+  left: 0;
+  animation: mh-po-slide 1.2s ease-in-out infinite;
+}
+@keyframes mh-po-slide {
+  0%   { left: -30%; }
+  100% { left: 100%; }
+}
+body.q-page .po-card.po-working,
+body.q-page .po-card.po-pending,
+body.q-page .po-card.po-unconfirmed {
+  animation: mh-po-pulse 2s ease-in-out infinite;
+}
+@keyframes mh-po-pulse {
+  0%, 100% { opacity: 1.0; }
+  50%      { opacity: 0.65; }
+}
+body.q-page .po-time-tag {
+  font-variant-numeric: tabular-nums;
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+}
+
+/* Scrollbars */
+body.q-page ::-webkit-scrollbar { width: 8px; height: 8px; }
+body.q-page ::-webkit-scrollbar-track { background: transparent; }
+body.q-page ::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.10);
+  border-radius: 4px;
+}
+body.q-page ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.18); }
+
+/* ============================================================
+   LOG PAGE — pure list, no boxes
+   ============================================================ */
+body.q-page.log-page .log-shell {
+  gap: 24px !important;
+  background: transparent !important;
+}
+body.q-page.log-page .log-sidebar,
+body.q-page.log-page .log-detail {
+  background: rgba(255,255,255,0.02) !important;
+  border: 1px solid rgba(255,255,255,0.06) !important;
+  border-radius: 14px !important;
+  padding: 22px 24px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+body.q-page.log-page .log-session-card,
+body.q-page.log-page .acct-trade-card {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 14px 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+body.q-page.log-page .acct-trade-card:hover {
+  background: transparent !important;
+  border-color: transparent !important;
+  opacity: 0.7;
+}
+
+body.q-page.log-page .acct-trade-detail {
+  border-top: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  background: transparent !important;
+}
+
+/* Department + paper tags: pure typographic, no decorative bg */
+body.q-page.log-page .acct-dept-tag,
+body.q-page.log-page .trade-paper-tag {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  padding: 0 !important;
+}
+body.q-page.log-page .dept-manual,
+body.q-page.log-page .dept-algo {
+  background: transparent !important;
+  color: var(--q-fg-mute) !important;
+}
+
+/* Log event rows: no border lines, just spacing */
+body.q-page.log-page .log-event {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 6px 0 !important;
+  font-size: 12px !important;
+}
+body.q-page.log-page .log-event-time {
+  color: var(--q-fg-mute) !important;
+  font-weight: 500 !important;
+}
+body.q-page.log-page .log-event-type {
+  color: var(--q-fg-dim) !important;
+  font-weight: 500 !important;
+}
+body.q-page.log-page .log-event-detail { color: var(--q-fg) !important; }
+
+/* Daily P&L bars */
+body.q-page.log-page .acct-bar-row {
+  background: transparent !important;
+  border: 0 !important;
+}
+body.q-page.log-page .acct-bar-track {
+  background: rgba(255,255,255,0.05) !important;
+  border: 0 !important;
+  border-radius: 1px !important;
+  height: 4px !important;
+}
+body.q-page.log-page .bar-positive {
+  background: var(--q-up) !important;
+  opacity: 1 !important;
+}
+body.q-page.log-page .bar-negative {
+  background: var(--q-down) !important;
+  opacity: 1 !important;
+}
+body.q-page.log-page .acct-bar-date,
+body.q-page.log-page .acct-bar-val {
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+
+body.q-page.log-page .acct-dept-tabs { display: flex; gap: 4px; }
+body.q-page.log-page .acct-tab {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  padding: 4px 10px !important;
+  border-radius: 0 !important;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+body.q-page.log-page .acct-tab:hover { color: var(--q-fg) !important; }
+body.q-page.log-page .acct-tab.active {
+  color: var(--q-fg) !important;
+  background: transparent !important;
+}
+
+body.q-page.log-page .acct-capital,
+body.q-page.log-page .acct-summary,
+body.q-page.log-page .acct-daily-chart {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 0 24px 0 !important;
+}
+body.q-page.log-page .acct-capital + .acct-summary,
+body.q-page.log-page .acct-summary + .acct-daily-chart,
+body.q-page.log-page .acct-capital + .acct-daily-chart {
+  padding-top: 24px !important;
+}
+body.q-page.log-page .acct-capital-header {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: lowercase !important;
+  padding: 0 0 12px 0 !important;
+  margin: 0 !important;
+}
+body.q-page.log-page .acct-stat-list {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+body.q-page.log-page .acct-stat-row-inline {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: baseline;
+  padding: 6px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  gap: 16px;
+}
+body.q-page.log-page .acct-stat-label {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-dim) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  text-transform: lowercase !important;
+}
+body.q-page.log-page .acct-stat-value {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+body.q-page.log-page .acct-stat-value.positive { color: var(--q-up) !important; }
+body.q-page.log-page .acct-stat-value.negative { color: var(--q-down) !important; }
+
+body.q-page.log-page .log-section-title {
+  color: var(--q-fg-mute) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0.01em !important;
+  margin-bottom: 12px !important;
+}
+body.q-page.log-page .acct-bars { background: transparent !important; border: 0 !important; }
+
+body.q-page.log-page .acct-trade-list { background: transparent !important; padding: 0 !important; }
+body.q-page.log-page .acct-trade-row,
+body.q-page.log-page .log-trade-row {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 12px 0 !important;
+}
+body.q-page.log-page .acct-trade-row:hover,
+body.q-page.log-page .log-trade-row:hover {
+  background: transparent !important;
+  color: var(--q-fg) !important;
+}
+
+body.q-page.log-page .log-refresh-btn {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--q-fg-mute) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: lowercase !important;
+  padding: 0 !important;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+body.q-page.log-page .log-refresh-btn:hover { color: var(--q-fg) !important; }
+
+body.q-page.log-page .log-empty {
+  color: var(--q-fg-mute) !important;
+  text-align: center;
+  padding: 40px 0 !important;
+  font-size: 13px !important;
+  text-transform: lowercase !important;
+}
+
+body.q-page.log-page .acct-trade-detail { background: transparent !important; padding: 0 !important; }
+body.q-page.log-page .log-detail-header {
+  padding: 0 0 14px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+body.q-page.log-page .log-detail-title {
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  color: var(--q-fg) !important;
+  letter-spacing: -0.01em !important;
+}
+body.q-page.log-page .log-detail-subtitle {
+  font-size: 12px !important;
+  color: var(--q-fg-dim) !important;
+  margin-top: 4px !important;
+}
+body.q-page.log-page .log-detail-section {
+  padding: 18px 0 !important;
+  border: 0 !important;
+}
+body.q-page.log-page .log-summary-grid {
+  padding: 14px 0 !important;
+  background: transparent !important;
+}
+body.q-page.log-page .log-raw {
+  border: 0 !important;
+  padding: 14px 0 !important;
+}
+body.q-page.log-page .log-raw summary {
+  font-size: 11px !important;
+  text-transform: lowercase !important;
+  color: var(--q-fg-mute) !important;
+  cursor: pointer;
+}
+body.q-page.log-page .log-raw pre {
+  background: transparent !important;
+  font-size: 11px !important;
+  color: var(--q-fg-dim) !important;
+  padding-top: 8px;
+}
+
+/* Sub-headers everywhere lowercase */
+body.q-page h1, body.q-page h2, body.q-page h3,
+body.q-page h4, body.q-page h5, body.q-page h6 {
+  font-family: var(--q-sans) !important;
+  text-transform: lowercase !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+}

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Dashboard — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=5" />
+  <link rel="stylesheet" href="/static/trade-detail.css?v=2" />
+</head>
+<body class="q-page dash-page">
+  {% include "header.html" %}
+
+  <main class="dash-main">
+
+    <!-- ── TOP METRIC STRIP ─────────────────────────────────────── -->
+    <section class="dash-strip">
+      <div class="dash-metric" id="m-portfolio">
+        <span class="dash-metric-label">Portfolio · current value</span>
+        <span class="dash-metric-val mono" id="v-portfolio">—</span>
+        <span class="dash-metric-sub mono" id="v-portfolio-sub">—</span>
+      </div>
+      <div class="dash-metric" id="m-pool">
+        <span class="dash-metric-label">Pool · settled cash</span>
+        <span class="dash-metric-val mono" id="v-pool">—</span>
+        <span class="dash-metric-sub mono" id="v-pool-sub"></span>
+      </div>
+      <div class="dash-metric" id="m-budget">
+        <span class="dash-metric-label">Session budget</span>
+        <span class="dash-metric-val mono" id="v-budget">—</span>
+        <span class="dash-metric-sub mono" id="v-budget-sub"></span>
+      </div>
+      <div class="dash-metric" id="m-unsettled">
+        <span class="dash-metric-label">Unsettled · T+1</span>
+        <span class="dash-metric-val mono" id="v-unsettled">—</span>
+        <span class="dash-metric-sub mono">arrives next session</span>
+      </div>
+      <div class="dash-metric" id="m-pnl-today">
+        <span class="dash-metric-label">P&amp;L today · realized</span>
+        <span class="dash-metric-val mono" id="v-pnl-today">—</span>
+        <span class="dash-metric-sub mono" id="v-pnl-today-sub"></span>
+      </div>
+      <div class="dash-metric" id="m-tsla">
+        <span class="dash-metric-label">TSLA · last</span>
+        <span class="dash-metric-val mono" id="v-tsla">—</span>
+        <span class="dash-metric-sub mono" id="v-tsla-sub"></span>
+      </div>
+    </section>
+
+    <!-- ── MODEL CARDS (side by side on wide) ───────────────────── -->
+    <!-- Each card has TWO body modes:
+         • idle-body  → strategy / window / quota rows (hidden when in-trade)
+         • trade-panel → big P&L + OSI + entry→mid + elapsed timer (shown when in-trade)
+         JS toggles the `.in-trade` class on the card and CSS swaps them. -->
+    <section class="dash-model-row">
+      <div class="dash-card" id="card-m001">
+        <header class="dash-card-head">
+          <h2>Model 001</h2>
+          <span class="dash-pill" id="m1-state">—</span>
+        </header>
+
+        <div class="dash-card-body idle-body">
+          <div class="dash-row"><span>strategy</span><span class="mono">flex_3of7 → cascade-vote</span></div>
+          <div class="dash-row"><span>window</span><span class="mono">9:30 – 10:04 ET · 1 trade</span></div>
+          <div class="dash-row"><span>capital quota</span><span class="mono" id="m1-quota">30% × budget</span></div>
+        </div>
+
+        <div class="dash-trade-panel" id="m1-trade-panel">
+          <div class="dash-trade-pnl">
+            <span class="dash-trade-pnl-dollar mono" id="m1-pnl-d">—</span>
+            <span class="dash-trade-pnl-pct mono" id="m1-pnl-p">—</span>
+          </div>
+          <div class="dash-trade-meta">
+            <span class="dash-trade-osi mono" id="m1-osi">—</span>
+            <span class="dash-trade-dir mono" id="m1-dir">—</span>
+          </div>
+          <div class="dash-trade-meta dim">
+            <span class="mono" id="m1-quote">entry — → mid —</span>
+            <span class="mono" id="m1-elapsed">0:00</span>
+          </div>
+        </div>
+
+        <a href="/model001" class="dash-card-link">model 001 detail →</a>
+      </div>
+
+      <div class="dash-card" id="card-m002">
+        <header class="dash-card-head">
+          <h2>Model 002</h2>
+          <span class="dash-pill" id="m2-state">—</span>
+        </header>
+
+        <div class="dash-card-body idle-body">
+          <div class="dash-row"><span>strategy</span><span class="mono">XGB threshold → cascade_10_80</span></div>
+          <div class="dash-row"><span>window</span><span class="mono">9:30 – 13:30 ET · multi-trade</span></div>
+          <div class="dash-row"><span>capital quota</span><span class="mono" id="m2-quota">15% × budget, floor 1ct</span></div>
+        </div>
+
+        <div class="dash-trade-panel" id="m2-trade-panel">
+          <div class="dash-trade-pnl">
+            <span class="dash-trade-pnl-dollar mono" id="m2-pnl-d">—</span>
+            <span class="dash-trade-pnl-pct mono" id="m2-pnl-p">—</span>
+          </div>
+          <div class="dash-trade-meta">
+            <span class="dash-trade-osi mono" id="m2-osi">—</span>
+            <span class="dash-trade-dir mono" id="m2-dir">—</span>
+          </div>
+          <div class="dash-trade-meta dim">
+            <span class="mono" id="m2-quote">entry — → mid —</span>
+            <span class="mono" id="m2-elapsed">0:00</span>
+          </div>
+        </div>
+
+        <a href="/model002" class="dash-card-link">model 002 detail →</a>
+      </div>
+    </section>
+
+    <!-- ── COMBINED RECENT TRADES ───────────────────────────────── -->
+    <section class="dash-card dash-trades-card">
+      <header class="dash-card-head">
+        <h2>Recent Trades · combined</h2>
+        <span class="dash-card-sub mono" id="trades-count">—</span>
+      </header>
+      <div class="dash-trades-wrap">
+        <table class="dash-trades-tbl mono">
+          <thead>
+            <tr>
+              <th>time</th>
+              <th>model</th>
+              <th>osi</th>
+              <th>dir</th>
+              <th class="r">ct</th>
+              <th class="r">entry</th>
+              <th class="r">exit</th>
+              <th class="r">pnl $</th>
+              <th class="r">pnl %</th>
+              <th>reason</th>
+              <th>status</th>
+            </tr>
+          </thead>
+          <tbody id="trades-tbody">
+            <tr><td colspan="11" class="dash-trades-empty">loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- TradingView lightweight-charts for trade drill-down tick charts. -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <!-- Shared WebSocket client — mutates window.wsStore on every push. -->
+  <script src="/static/ws.js?v=5"></script>
+  <script src="/static/trade-detail.js?v=1"></script>
+  <script src="/static/dashboard.js?v=6"></script>
+</body>
+</html>

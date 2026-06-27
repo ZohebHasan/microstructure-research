@@ -1,0 +1,12 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2==3.1.4
+itsdangerous==2.2.0
+python-multipart==0.0.20
+pyotp==2.9.0
+ib_insync
+python-dotenv
+pytz
+numpy
+xgboost
+pydantic

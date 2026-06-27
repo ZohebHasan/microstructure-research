@@ -1,0 +1,296 @@
+/* ── model-page.css — Shared styles for Model 001 dashboards ── */
+
+/* ── Shell layout ── */
+.model-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── Model Identity panel ── */
+.model-identity-panel .panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.model-identity-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.model-name {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--text);
+}
+
+.model-desc {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  color: var(--dim);
+}
+
+.model-identity-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.model-bp-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.model-bp-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--green);
+  letter-spacing: 0.5px;
+}
+
+.model-specs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.model-spec-tag {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+  color: var(--dim);
+}
+
+/* ── Engine grid (2-col) ── */
+.model-engine-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.model-state-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── Trade details rows ── */
+.model-trade-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.model-trade-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(30,30,42,0.5);
+}
+
+.model-trade-row:last-child {
+  border-bottom: none;
+}
+
+.model-trade-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.model-trade-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.model-trade-val.positive,
+.model-trade-val.green { color: var(--green); }
+.model-trade-val.negative,
+.model-trade-val.red { color: var(--red); }
+.model-trade-val.amber { color: var(--amber); }
+
+/* ── Model 001 force exit countdown ── */
+.model-exit-info {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.model-exit-countdown {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+}
+
+.model-exit-countdown-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.model-exit-countdown-val {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.model-exit-countdown-val.green { color: var(--green); }
+.model-exit-countdown-val.amber { color: var(--amber); }
+.model-exit-countdown-val.red { color: var(--red); }
+
+.model-exit-stop {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+}
+
+/* ── Model 001 flex ring buffer ── */
+.model-flex-ring {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+}
+
+.model-flex-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.model-flex-slots {
+  display: flex;
+  gap: 4px;
+}
+
+.model-flex-slot {
+  width: 28px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+}
+
+.model-flex-slot.flex-on {
+  border-color: rgba(0,230,118,0.45);
+  background: rgba(0,230,118,0.15);
+}
+
+.model-flex-slot.flex-off {
+  border-color: rgba(255,23,68,0.25);
+  background: rgba(255,23,68,0.06);
+}
+
+/* ── Trade log table ── */
+.model-trade-table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.model-trade-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.model-trade-table th {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--dim);
+  text-transform: uppercase;
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.model-trade-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(30,30,42,0.4);
+  color: var(--text);
+  white-space: nowrap;
+  font-size: 10px;
+}
+
+.model-trade-table td.positive { color: var(--green); }
+.model-trade-table td.negative { color: var(--red); }
+
+.model-trade-win {
+  border-left: 2px solid var(--green);
+}
+
+.model-trade-loss {
+  border-left: 2px solid var(--red);
+}
+
+.model-trade-empty td {
+  text-align: center;
+  color: var(--dim);
+  padding: 20px 8px;
+}
+
+.model-trade-count {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  color: var(--dim);
+}
+
+/* ── Responsive ── */
+@media (max-width: 860px) {
+  .model-engine-grid {
+    grid-template-columns: 1fr;
+  }
+  .model-identity-panel .panel-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .model-identity-right {
+    margin-top: 8px;
+  }
+}

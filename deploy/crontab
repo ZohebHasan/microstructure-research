@@ -1,0 +1,42 @@
+# trading server cron — installed via deploy/server-deploy.sh
+# All times are Eastern Time (CRON_TZ below). The OS clock is UTC.
+CRON_TZ=America/New_York
+
+# ── Daily backups + dataset uploads ──────────────────────────────
+0 0 * * *    /home/ubuntu/mostafaHasan/scripts/backup_dbs.sh >> /home/ubuntu/mostafaHasan/project003/runtime/backup.log 2>&1
+25 20 * * 1-5 /home/ubuntu/mostafaHasan/scripts/upload_datasets.sh >> /home/ubuntu/mostafaHasan/project003/runtime/dataset_upload.log 2>&1
+
+# ── Pre-market gateway health (weekdays) ─────────────────────────
+# 8:00 AM ET — first health probe of the morning. AutoRestart fired at
+#   2:30 AM ET, so by now the gateway should be back up.
+# 9:00 AM ET — second probe.
+# 9:20 AM ET — final probe 10 min before open.
+0 8 * * 1-5  /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+0 9 * * 1-5  /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+20 9 * * 1-5 /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+
+# ── Market-hours visibility (weekdays, hourly, NEVER restarts) ──
+# Logs status only — the script refuses to bounce the gateway between
+# 9:25 AM and 4:05 PM ET so an L2 subscription can never be torn down
+# mid-trade.
+0 10,11,12,13,14,15 * * 1-5 /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+
+# ── Post-close cleanup (weekdays) ────────────────────────────────
+# 5:00 PM ET — if the gateway is unhealthy, run the swap script to
+# fully relaunch the container. Outside market hours so it's safe.
+0 17 * * 1-5 /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+
+# ── Sunday weekly-token visibility ───────────────────────────────
+# IBKR rotates the security token at 1:00 AM ET Sunday — every existing
+# session dies, and the next login requires 2FA. The watchdog can't tap
+# your phone for you; these ticks just log "still waiting for 2FA reauth"
+# so a quick `tail -f /var/log/trading-watchdog.log` answers the question
+# "did I reauth yet?" without opening a browser.
+0 9 * * 0   /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+0 22 * * 0  /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+
+# ── Monday final safety net ──────────────────────────────────────
+# 5:00 AM ET — last chance to catch the gateway still dead from the
+# Sunday rotation before the 8:00 AM pre-market run.
+0 5 * * 1 /home/ubuntu/mostafaHasan/scripts/gateway_watchdog.sh
+

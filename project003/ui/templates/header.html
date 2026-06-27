@@ -1,0 +1,503 @@
+<script>
+// Single system mode (paper/cash). IBKR Gateway can only be in one mode at
+// a time so manual + every algo always share the same setting. Swapping
+// between paper and cash tears down + relaunches the IBC Docker container,
+// which takes ~30–60s; during that window the toggle is locked and the
+// label shows the in-progress target.
+let _swapPollTimer = null;
+
+async function _syncToggles() {
+  try {
+    const r = await fetch('/api/system/mode', { cache: 'no-store' });
+    const d = await r.json();
+    const live = d.live === true;
+    const swap = d.swap || {};
+    const swapping = swap.status === 'swapping';
+    const sw = document.getElementById('mode-switch');
+    const lbl = document.getElementById('mode-label');
+
+    if (swapping) {
+      // During the swap show the TARGET (where we're going), not where
+      // we currently are, so the user sees feedback immediately.
+      const target = swap.target_mode || (live ? 'paper' : 'cash');
+      const targetLive = target === 'live';
+      if (sw) { sw.checked = !targetLive; sw.disabled = true; }
+      if (lbl) {
+        lbl.textContent = (targetLive ? 'cash' : 'paper') + '… switching';
+        lbl.classList.toggle('mode-live', targetLive);
+        lbl.classList.toggle('mode-paper', !targetLive);
+      }
+      // Poll faster while a swap is in flight.
+      if (!_swapPollTimer) {
+        _swapPollTimer = setInterval(_syncToggles, 2000);
+      }
+      return;
+    }
+
+    // Not swapping — clear the fast-poll timer if it was running.
+    if (_swapPollTimer) {
+      clearInterval(_swapPollTimer);
+      _swapPollTimer = null;
+    }
+
+    if (sw) { sw.checked = !live; sw.disabled = false; }
+    if (lbl) {
+      let text = live ? 'cash' : 'paper';
+      if (swap.status === 'failed' && swap.error) {
+        text += ' · swap failed';
+      }
+      lbl.textContent = text;
+      lbl.classList.toggle('mode-live', live);
+      lbl.classList.toggle('mode-paper', !live);
+      if (swap.status === 'failed' && swap.error) {
+        lbl.title = 'Last swap failed:\n' + swap.error;
+      } else {
+        lbl.title = '';
+      }
+    }
+  } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', _syncToggles);
+
+// ── Live IBKR ping + status in header ──
+async function _pollPing() {
+  const el = document.getElementById('ws-ping');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/system/status', { cache: 'no-store' });
+    const d = await r.json();
+    const ping = d.ibkr_ping_ms;
+    const l2Age = d.l2_last_update_ago_s;
+    const pingStr = (typeof ping === 'number') ? ping.toFixed(2) + 'ms' : 'n/a';
+
+    // Online if connected + L2 data flowing in last 30s
+    const dataFresh = typeof l2Age === 'number' && l2Age < 30;
+    if (d.ibkr_connected && dataFresh) {
+      el.textContent = pingStr + ' · ONLINE';
+      el.style.color = '#00e676';
+      el.title = `IBKR ping ${pingStr}; L2 updated ${l2Age.toFixed(1)}s ago`;
+    } else if (d.ibkr_connected) {
+      el.textContent = pingStr + ' · STALE';
+      el.style.color = '#ffb300';
+      el.title = `Gateway connected, but L2 data ${l2Age === null ? 'not received' : l2Age.toFixed(1) + 's stale'}`;
+    } else {
+      el.textContent = 'OFFLINE';
+      el.style.color = '#ff1744';
+      el.title = 'Gateway unreachable';
+    }
+  } catch (e) {
+    el.textContent = 'OFFLINE';
+    el.style.color = '#ff1744';
+    el.title = 'Server unreachable';
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  _pollPing();
+  setInterval(_pollPing, 5000);
+});
+
+// ── Reauth / competing-session banner ──────────────────────────
+// Fires on three different cash-mode failure modes, with distinct messages:
+//   1. competing_session signal (someone else logged into the same IBKR
+//      account from TWS desktop, IBKR Mobile, or another API client)
+//   2. read-only mode (subset of #1; IBKR put us in read-only state)
+//   3. plain disconnect (Sunday 1:00 AM ET weekly token rotation, or
+//      unplanned drop) — needs a 2FA tap on the IBKR Mobile app
+//
+// Banner stays hidden in paper mode (no human auth ever needed) and in
+// live mode while the session is healthy.
+async function _pollReauthBanner() {
+  const banner = document.getElementById('reauth-banner');
+  if (!banner) return;
+  try {
+    const [mr, sr] = await Promise.all([
+      fetch('/api/system/mode',   { cache: 'no-store' }),
+      fetch('/api/system/status', { cache: 'no-store' }),
+    ]);
+    const m = await mr.json();
+    const s = await sr.json();
+    const live = m.live === true;
+    const swapping = m.swap && m.swap.status === 'swapping';
+    const connected = s.ibkr_connected === true;
+    const readOnly  = s.ibkr_read_only === true;
+    const competing = s.competing_session;  // null or {code, message, ts}
+
+    const titleEl = banner.querySelector('strong');
+    const bodyEl  = banner.querySelector('span:last-of-type');
+
+    const sessionUnhealthy =
+      live && !swapping && (competing || readOnly || !connected);
+
+    // Reconnect in-flight: keep the banner shown but lock the button on
+    // its spinning state. Resolve via toast once healthy / timeout.
+    if (_reconnectInProgress) {
+      const elapsed = Date.now() - _reconnectStartedAt;
+      if (live && connected && !readOnly && !competing) {
+        // Success — session is healthy after the bounce.
+        _reconnectInProgress = false;
+        _setReconnectButtonSpinning(false);
+        _showReauthToast('success', '✓ Gateway reconnected — session healthy.', 6000);
+        banner.style.display = 'none';
+        return;
+      }
+      if (elapsed > RECONNECT_TIMEOUT_MS) {
+        // Timeout — the bounce didn't recover within 2 min.
+        _reconnectInProgress = false;
+        _setReconnectButtonSpinning(false);
+        _showReauthToast('failure',
+          '✗ Reconnect timed out after 2 min. Check IBKR app for a 2FA push, ' +
+          'or check the alerts log for the failure reason.', 12000);
+        // Keep the banner visible (still unhealthy).
+      }
+      banner.style.display = sessionUnhealthy ? '' : 'none';
+      return;
+    }
+
+    if (live && !swapping && competing) {
+      banner.style.display = '';
+      titleEl.textContent = 'Another IBKR session is logged in.';
+      bodyEl.textContent =
+        'Detected error ' + competing.code + ': ' + (competing.message || '') +
+        '. Log out from TWS desktop / IBKR Mobile / any other API client, ' +
+        'then click Reconnect.';
+    } else if (live && !swapping && readOnly) {
+      banner.style.display = '';
+      titleEl.textContent = 'IBKR API is in read-only mode.';
+      bodyEl.textContent =
+        'Live orders will be rejected. Most common cause: another IBKR ' +
+        'session has primary login. Log out elsewhere and click Reconnect.';
+    } else if (live && !swapping && !connected) {
+      banner.style.display = '';
+      titleEl.textContent = 'IBKR live session needs re-authentication.';
+      bodyEl.textContent =
+        'Open the IBKR Mobile app on your phone and approve the 2FA push to ' +
+        'bring the gateway back online. The weekly token rotates every Sunday ' +
+        'at 1:00 AM ET — you have until Monday market open (9:30 AM ET) to reauth.';
+    } else {
+      banner.style.display = 'none';
+    }
+  } catch (e) { /* leave whatever was rendered last */ }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  _pollReauthBanner();
+  setInterval(_pollReauthBanner, 10000);
+});
+
+// ── Active-issue banners + nav glow ──────────────────────────────────
+// Polls /api/issues every 3s. Each non-broker issue renders as a stacked
+// top-of-page banner (broker issues are owned by the dedicated reauth
+// banner above so we don't double-render them). The `issues` nav link
+// glows + shows a count so the operator notices something is wrong even
+// if they aren't looking at the top of the page.
+//
+// The /issues page lists every issue (including broker ones); this only
+// changes what surfaces in the always-visible header.
+const _ISSUE_BROKER_IDS = new Set([
+  'ibkr_not_connected', 'ibkr_read_only', 'competing_session',
+]);
+async function _pollIssuesBanners() {
+  const stack = document.getElementById('issues-banner-stack');
+  const navLink = document.getElementById('nav-issues');
+  const navCount = document.getElementById('nav-issues-count');
+  if (!stack || !navLink) return;
+  try {
+    const r = await fetch('/api/issues', { cache: 'no-store' });
+    const d = await r.json();
+    const all = d.issues || [];
+
+    // Header nav glow — reflects the FULL count (broker + others) so the
+    // operator sees the same total here as on the /issues page.
+    if (all.length > 0) {
+      navLink.classList.add('nav-issues-glow');
+      const hasCrit = all.some(i => i.severity === 'CRIT');
+      navLink.classList.toggle('nav-issues-crit', hasCrit);
+      navCount.textContent = ` (${all.length})`;
+      navCount.style.display = '';
+    } else {
+      navLink.classList.remove('nav-issues-glow', 'nav-issues-crit');
+      navCount.style.display = 'none';
+    }
+
+    // Stacked top-of-page banners — exclude broker (reauth-banner handles those).
+    const banners = all.filter(i => !_ISSUE_BROKER_IDS.has(i.id));
+    if (banners.length === 0) {
+      stack.innerHTML = '';
+      return;
+    }
+    stack.innerHTML = banners.map(iss => `
+      <div class="reauth-banner issue-banner issue-banner-${iss.severity}" role="alert">
+        <strong>[${iss.severity}] ${_escape(iss.title)}</strong>
+        <span>${_escape(iss.body)}</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    // Leave whatever's currently rendered.
+  }
+}
+function _escape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+  }[c]));
+}
+document.addEventListener('DOMContentLoaded', () => {
+  _pollIssuesBanners();
+  setInterval(_pollIssuesBanners, 3000);
+});
+
+// ── Orphan-position badge ────────────────────────────────────────────
+// Polls /api/positions/orphans every 10s. Shows an amber pill when IBKR
+// holds positions that the position registry has no owner for. Clicking
+// the pill alerts the operator to investigate / adopt / close manually.
+async function _pollOrphans() {
+  const badge = document.getElementById('orphan-badge');
+  const count = document.getElementById('orphan-badge-count');
+  if (!badge) return;
+  try {
+    const r = await fetch('/api/positions/orphans', { cache: 'no-store' });
+    const d = await r.json();
+    const orphans = Array.isArray(d.orphans) ? d.orphans : [];
+    if (orphans.length === 0) {
+      badge.style.display = 'none';
+      return;
+    }
+    badge.style.display = '';
+    if (count) count.textContent = String(orphans.length);
+    badge.title = orphans.map(o =>
+      `${o.osi_symbol} qty=${o.qty} avg=$${(Number(o.avg_price) || 0).toFixed(2)}`
+    ).join('\n') + '\n\n(Click for detail)';
+    badge.onclick = (ev) => {
+      ev.preventDefault();
+      const lines = orphans.map(o =>
+        `${o.osi_symbol}\n  qty: ${o.qty}\n  avg: $${(Number(o.avg_price) || 0).toFixed(4)}`
+      );
+      alert(
+        'Broker positions NOT in the registry:\n\n' + lines.join('\n\n') +
+        '\n\nThese contracts exist in IBKR but no algo session has claimed ' +
+        'them. Resolve by closing them in IBKR Gateway directly, ' +
+        'or via a future "Adopt" UI flow.'
+      );
+    };
+  } catch (e) { /* leave badge as-is on transient errors */ }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  _pollOrphans();
+  setInterval(_pollOrphans, 10000);
+});
+
+function toggleBalances() {
+  const el = document.getElementById('hdr-balances');
+  if (!el) return;
+  const hidden = el.classList.toggle('bal-hidden');
+  localStorage.setItem('balHidden', hidden ? '1' : '0');
+}
+// Restore hide state
+document.addEventListener('DOMContentLoaded', function() {
+  if (localStorage.getItem('balHidden') === '1') {
+    const el = document.getElementById('hdr-balances');
+    if (el) el.classList.add('bal-hidden');
+  }
+});
+
+// Reconnect lifecycle state. Used by both the button (to render its
+// spinner / lock state) and the banner poller (to suppress the banner
+// while the swap is running, then show the appropriate toast on result).
+let _reconnectInProgress = false;
+let _reconnectStartedAt = 0;
+const RECONNECT_TIMEOUT_MS = 120000;  // 2 min — beyond IBC's worst-case login
+
+function _showReauthToast(kind, message, autoHideMs) {
+  const toast = document.getElementById('reauth-toast');
+  if (!toast) return;
+  toast.className = 'reauth-toast reauth-toast-' + kind;
+  toast.textContent = message;
+  toast.style.display = '';
+  if (autoHideMs > 0) {
+    setTimeout(() => {
+      const t = document.getElementById('reauth-toast');
+      if (t) t.style.display = 'none';
+    }, autoHideMs);
+  }
+}
+
+function _setReconnectButtonSpinning(on) {
+  const btn = document.getElementById('reauth-reconnect-btn');
+  if (!btn) return;
+  if (on) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="reauth-spinner"></span><span>Reconnecting…</span>';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Reconnect';
+  }
+}
+
+async function reconnectGateway() {
+  if (_reconnectInProgress) return;
+  if (!confirm('Bounce the IBKR Gateway? This restarts the docker container ' +
+               'and triggers a fresh login (2FA push to your phone). ~30–60s.')) return;
+  _reconnectInProgress = true;
+  _reconnectStartedAt = Date.now();
+  _setReconnectButtonSpinning(true);
+
+  try {
+    const r = await fetch('/api/system/reconnect_gateway', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      _showReauthToast('failure',
+        'Reconnect refused: ' + (d.detail || r.statusText), 8000);
+      _reconnectInProgress = false;
+      _setReconnectButtonSpinning(false);
+      return;
+    }
+    // Endpoint returned 202 — the actual reconnect runs on a worker.
+    // _pollReauthBanner will detect healthy session (or timeout) and
+    // resolve the in-progress state with the appropriate toast.
+  } catch (e) {
+    _showReauthToast('failure', 'Reconnect request failed: ' + e, 8000);
+    _reconnectInProgress = false;
+    _setReconnectButtonSpinning(false);
+  }
+}
+
+async function onModeToggle(checked) {
+  // checked = paper (the slider's "checked" state means paper because the
+  // visual default is paper). Confirm before going live, then POST and let
+  // _syncToggles handle the visual state.
+  const sw = document.getElementById('mode-switch');
+  const label = document.getElementById('mode-label');
+  const goLive = !checked;
+
+  // F39 fix (2026-05-14 audit): disable the switch IMMEDIATELY so a
+  // rapid double-click during the 30-60s container restart can't
+  // submit the mode swap twice. Previously the disable happened
+  // after the confirm() + before await fetch, leaving a clickable
+  // window during the confirm dialog.
+  if (sw) sw.disabled = true;
+
+  if (goLive && !confirm(
+    'Switch to CASH? Real money. Every algo will use the live IBKR ' +
+    'account. The IBKR Gateway will restart — this takes ~30–60s.'
+  )) {
+    if (sw) {
+      sw.checked = true;
+      sw.disabled = false;  // user cancelled; re-enable
+    }
+    return;
+  }
+  if (label) {
+    label.textContent = (goLive ? 'cash' : 'paper') + '… switching';
+    label.classList.toggle('mode-live', goLive);
+    label.classList.toggle('mode-paper', !goLive);
+  }
+
+  try {
+    const r = await fetch('/api/system/mode', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({live: goLive}),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      alert('Mode swap refused: ' + (d.detail || r.statusText));
+    }
+  } catch (e) {
+    alert('Mode swap request failed: ' + e);
+  } finally {
+    // _syncToggles will pick up the swapping state and re-poll until it
+    // resolves to idle/failed.
+    _syncToggles();
+  }
+}
+</script>
+<div id="reauth-toast" class="reauth-toast" style="display:none;" role="status"></div>
+<div id="reauth-banner" class="reauth-banner" style="display:none;" role="alert">
+  <strong>IBKR live session needs re-authentication.</strong>
+  <span>Open the IBKR Mobile app on your phone and approve the 2FA push to bring the gateway back online. The weekly token rotates every Sunday at 1:00 AM ET — you have until Monday market open (9:30 AM ET) to reauth.</span>
+  <button id="reauth-reconnect-btn" class="reauth-reconnect-btn" onclick="reconnectGateway()">Reconnect</button>
+</div>
+<!-- Stacked issue banners — one per active issue from /api/issues, excluding
+     broker-category items (those are owned by reauth-banner above which has
+     its own reconnect UX). Populated by _pollIssuesBanners below. -->
+<div id="issues-banner-stack" class="issues-banner-stack"></div>
+
+<header class="brand-bar">
+  <a href="/dashboard" class="brand-logo">Mostafa Hasan</a>
+  <form method="post" action="/logout" class="brand-logout">
+    <button type="submit">log out</button>
+  </form>
+</header>
+
+<header class="header-bar">
+  <div class="header-left-cluster">
+    <nav class="top-nav">
+      <a href="/manual" class="top-nav-link{% if page == 'manual' %} active{% endif %}">manual</a>
+      <a href="/accounting" class="top-nav-link{% if page == 'accounting' %} active{% endif %}">accounting</a>
+      <a href="/system" class="top-nav-link{% if page == 'system' %} active{% endif %}">system</a>
+      <a href="/issues" id="nav-issues" class="top-nav-link{% if page == 'issues' %} active{% endif %}">issues<span id="nav-issues-count" style="display:none;"></span></a>
+    </nav>
+    <div class="ws-pills">
+      <span class="ws-pill ws-starting" id="ws-sip" title="SIP — Stock tape">SIP</span>
+      <span class="ws-pill ws-starting" id="ws-opra" title="OPRA — Options tape">OPRA</span>
+      <span class="ws-pill ws-starting" id="ws-trd" title="TRD — Trade fills">TRD</span>
+      <script>
+        // F33 fix (2026-05-14 audit): paint SIP/OPRA/TRD pills from the
+        // WS bus on every page, not just /model001. Previously
+        // renderWsPills lived only in app.js (loaded only by m001),
+        // so on dashboard/accounting/risk/m002/system/issues/status
+        // the pills sat at "starting" forever.
+        (function _wsPillsHook() {
+          function paintPills(d) {
+            if (!d) return;
+            var ids = {
+              "ws-sip":  d.stock_stream_status   || "starting",
+              "ws-opra": d.option_stream_status  || "starting",
+              "ws-trd":  d.trading_stream_status || "starting",
+            };
+            for (var id in ids) {
+              var el = document.getElementById(id);
+              if (!el) continue;
+              el.className = "ws-pill ws-" + ids[id];
+            }
+          }
+          window.addEventListener("ws:system_status", function(e){ paintPills(e.detail); });
+          // Initial paint from whatever wsStore already has.
+          if (window.wsStore && window.wsStore.system_status) {
+            paintPills(window.wsStore.system_status);
+          }
+        })();
+      </script>
+      <span class="ws-ping" id="ws-ping" title="Latency">--ms</span>
+      <a href="#" id="orphan-badge" class="ws-pill" style="display:none; background:#ff6f00; color:#fff; cursor:pointer;" title="Broker positions not in the registry. Click to view.">ORPHAN: <span id="orphan-badge-count">0</span></a>
+    </div>
+  </div>
+  <div class="header-right">
+    <button type="button" class="theme-toggle" onclick="toggleTheme()"
+            title="Toggle light / dark theme" aria-label="Toggle theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+    </button>
+    <label class="paper-toggle" title="Paper (simulated) / Cash (real money). One mode for the whole system — every algo shares it because IBKR Gateway can only be in one mode at a time.">
+      <span class="paper-toggle-label mode-paper" id="mode-label">paper</span>
+      <div class="toggle-switch">
+        <input type="checkbox" id="mode-switch" checked onchange="onModeToggle(this.checked)" />
+        <span class="toggle-slider"></span>
+      </div>
+    </label>
+  </div>
+</header>
+
+{# TSLA / market data bar — shown on the pages that actually trade
+   (home + model pages). Hidden on accounting/system/issues/status
+   since those views don't need live market context. #}
+{% if page in ['manual', 'dashboard', 'model001', 'model002'] %}
+{% include "tsla_bar.html" %}
+{% endif %}

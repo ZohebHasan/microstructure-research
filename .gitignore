@@ -1,0 +1,28 @@
+.env
+.trading-env
+# Deployment guides have historically contained plaintext production
+# secrets (see F-AUT-002, 2026-05-13). Even after scrubbing, keeping the
+# file untracked is defense-in-depth so a future paste of a real value
+# won't accidentally ship to a public commit.
+docs/EC2_DEPLOYMENT_GUIDE.md
+docs/ops/EC2_DEPLOYMENT_GUIDE.md
+__pycache__/
+*.pyc
+*.pyo
+runtime/
+tools/research_data/
+tools/cache/
+.claude/
+
+# Training data — stored in s3://mostafahasan-training-data/
+# Use ./tools/sync-data.sh push/pull to sync
+data/
+# `project003/data/` is SOURCE code (L2 stream, market_stream, options) —
+# the `data/` pattern above caught it by accident. Re-include explicitly.
+!project003/data/
+!project003/data/**
+.DS_Store
+
+# Contains embedded SSH private key — never commit.
+docs/homesystem.md
+.github/_workflows_pending/

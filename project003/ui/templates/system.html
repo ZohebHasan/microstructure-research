@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>System — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=4" />
+  <link rel="stylesheet" href="/static/system.css?v=2" />
+</head>
+<body class="q-page sys-page">
+  {% include "header.html" %}
+
+  <main class="sys-main">
+
+    <!-- ── TOP HEALTH STRIP ────────────────────────────────────── -->
+    <section class="dash-strip sys-strip-7">
+      <div class="dash-metric"><span class="dash-metric-label">Time ET</span><span class="dash-metric-val mono" id="s-time">—</span><span class="dash-metric-sub mono" id="s-date">—</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">Uptime</span><span class="dash-metric-val mono" id="s-uptime">—</span><span class="dash-metric-sub mono" id="s-pid">pid —</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">IBKR</span><span class="dash-metric-val mono" id="s-ibkr">—</span><span class="dash-metric-sub mono" id="s-ibkr-sub">—</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">L2 stream</span><span class="dash-metric-val mono" id="s-l2">—</span><span class="dash-metric-sub mono" id="s-l2-sub">—</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">Mode</span><span class="dash-metric-val mono" id="s-mode">—</span><span class="dash-metric-sub mono" id="s-swap">—</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">Issues</span><span class="dash-metric-val mono" id="s-issues">—</span><span class="dash-metric-sub mono" id="s-issues-sub">total</span></div>
+      <div class="dash-metric"><span class="dash-metric-label">RAM · MB</span><span class="dash-metric-val mono" id="s-ram">—</span><span class="dash-metric-sub mono" id="s-cpu">cpu —</span></div>
+    </section>
+
+    <!-- ── Allocator + OMS ──────────────────────────────────────── -->
+    <section class="sys-grid-2">
+      <div class="dash-card">
+        <header class="dash-card-head">
+          <h2>Capital allocator</h2>
+          <span class="dash-card-sub mono" id="s-alloc-mode">—</span>
+        </header>
+        <div class="sys-detail">
+          <div class="sys-row"><span>session budget</span><span class="mono" id="s-alloc-budget">—</span></div>
+          <div class="sys-row"><span>live settled (pool)</span><span class="mono" id="s-alloc-pool">—</span></div>
+          <div class="sys-row"><span>unsettled (T+1)</span><span class="mono" id="s-alloc-unsettled">—</span></div>
+          <div class="sys-row"><span>session date</span><span class="mono" id="s-alloc-date">—</span></div>
+          <div class="sys-row"><span>migration alert (≥$40k)</span><span class="mono" id="s-alloc-mig">—</span></div>
+        </div>
+        <div class="sys-subtitle">claims · per-owner</div>
+        <div class="sys-detail" id="s-alloc-claims">—</div>
+        <div class="sys-subtitle">reservations · per-owner</div>
+        <div class="sys-detail" id="s-alloc-res">—</div>
+      </div>
+
+      <div class="dash-card">
+        <header class="dash-card-head">
+          <h2>Order Management System</h2>
+          <span class="dash-card-sub mono" id="s-oms-sub">—</span>
+        </header>
+        <div class="sys-detail">
+          <div class="sys-row"><span>active orders</span><span class="mono" id="s-oms-active">—</span></div>
+          <div class="sys-row"><span>by state</span><span class="mono" id="s-oms-states">—</span></div>
+          <div class="sys-row"><span>by owner</span><span class="mono" id="s-oms-owners">—</span></div>
+        </div>
+        <div class="sys-subtitle">active orders detail</div>
+        <div class="dash-trades-wrap" style="max-height: 240px;">
+          <table class="dash-trades-tbl mono">
+            <thead><tr>
+              <th>id</th><th>owner</th><th>intent</th><th>state</th>
+              <th class="r">qty</th><th class="r">filled</th>
+              <th>osi</th>
+            </tr></thead>
+            <tbody id="s-oms-orders">
+              <tr><td colspan="7" class="dash-trades-empty">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Models + positions ──────────────────────────────────── -->
+    <section class="sys-grid-2">
+      <div class="dash-card">
+        <header class="dash-card-head">
+          <h2>Models</h2>
+        </header>
+        <div class="sys-models">
+          <div class="sys-model">
+            <span class="sys-model-name">Model 001</span>
+            <div class="sys-row"><span>session started</span><span class="mono" id="s-m1-session">—</span></div>
+            <div class="sys-row"><span>entry fired today</span><span class="mono" id="s-m1-fired">—</span></div>
+            <div class="sys-row"><span>position active</span><span class="mono" id="s-m1-pos">—</span></div>
+            <div class="sys-row"><span>active osi</span><span class="mono" id="s-m1-osi">—</span></div>
+            <div class="sys-row"><span>paper mode</span><span class="mono" id="s-m1-paper">—</span></div>
+          </div>
+          <div class="sys-model">
+            <span class="sys-model-name">Model 002</span>
+            <div class="sys-row"><span>session started</span><span class="mono" id="s-m2-session">—</span></div>
+            <div class="sys-row"><span>enabled</span><span class="mono" id="s-m2-enabled">—</span></div>
+            <div class="sys-row"><span>position active</span><span class="mono" id="s-m2-pos">—</span></div>
+            <div class="sys-row"><span>active osi</span><span class="mono" id="s-m2-osi">—</span></div>
+            <div class="sys-row"><span>paper mode</span><span class="mono" id="s-m2-paper">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-card">
+        <header class="dash-card-head">
+          <h2>Positions registry</h2>
+          <span class="dash-card-sub mono" id="s-pos-sub">—</span>
+        </header>
+        <div class="sys-detail">
+          <div class="sys-row"><span>open positions</span><span class="mono" id="s-pos-count">—</span></div>
+          <div class="sys-row"><span>by owner</span><span class="mono" id="s-pos-owners">—</span></div>
+        </div>
+        <div class="sys-subtitle">streams</div>
+        <div class="sys-detail" id="s-streams">—</div>
+      </div>
+    </section>
+
+    <!-- ── TSLA + chain ─────────────────────────────────────────── -->
+    <section class="dash-card">
+      <header class="dash-card-head">
+        <h2>TSLA · live market</h2>
+        <span class="dash-card-sub mono" id="s-tsla-sub">—</span>
+      </header>
+      <div class="sys-tsla-row">
+        <div class="dash-metric"><span class="dash-metric-label">Mid</span><span class="dash-metric-val mono" id="s-tsla-mid">—</span></div>
+        <div class="dash-metric"><span class="dash-metric-label">Bid</span><span class="dash-metric-val mono" id="s-tsla-bid">—</span></div>
+        <div class="dash-metric"><span class="dash-metric-label">Ask</span><span class="dash-metric-val mono" id="s-tsla-ask">—</span></div>
+        <div class="dash-metric"><span class="dash-metric-label">Prev close</span><span class="dash-metric-val mono" id="s-tsla-prev">—</span></div>
+        <div class="dash-metric"><span class="dash-metric-label">Gap %</span><span class="dash-metric-val mono" id="s-tsla-gap">—</span></div>
+        <div class="dash-metric"><span class="dash-metric-label">Halted</span><span class="dash-metric-val mono" id="s-tsla-halt">—</span></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/system.js?v=1"></script>
+</body>
+</html>

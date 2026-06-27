@@ -1,0 +1,50 @@
+# microstructure-research — local docker-compose stack
+#
+# Usage:
+#   1. Copy .env.example to .env and fill in the secrets you need.
+#   2. docker compose up --build
+#   3. App is reachable at http://localhost:8000
+#
+# Note: This stack does NOT bundle Interactive Brokers' TWS / IB Gateway.
+# IBKR connectivity requires a separately licensed gateway image; an
+# illustrative (disabled) service definition is included below.
+
+services:
+  trading-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: microstructure-research:latest
+    container_name: microstructure-research
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./runtime:/app/runtime
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # ---------------------------------------------------------------------------
+  # Optional: IBKR TWS / IB Gateway stub.
+  #
+  # Interactive Brokers does not publish an official container image.
+  # If you have your own licensed image (e.g. a community-built `ib-gateway`
+  # image), uncomment and adjust the section below. The trading-server above
+  # would then connect via TWS_PAPER_PORT (default 4002) on this service.
+  # ---------------------------------------------------------------------------
+  # ibkr-gateway:
+  #   image: your-org/ib-gateway:latest
+  #   container_name: ibkr-gateway
+  #   environment:
+  #     - TWS_USERID=${TWS_USERID}
+  #     - TWS_PASSWORD=${TWS_PASSWORD}
+  #     - TRADING_MODE=paper
+  #   ports:
+  #     - "4002:4002"
+  #   restart: unless-stopped

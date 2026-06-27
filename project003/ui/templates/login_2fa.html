@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Verify — Mostafa Hasan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --apple-stack: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                     "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --bg:           #000;
+      --fg:           #fff;
+      --fg-dim:       rgba(255, 255, 255, 0.55);
+      --fg-mute:      rgba(255, 255, 255, 0.35);
+      --input-line:   rgba(255, 255, 255, 0.22);
+      --btn-bg:       #fff;
+      --btn-fg:       #000;
+      --btn-bg-hover: rgba(255, 255, 255, 0.88);
+      --toggle-bg:    rgba(255, 255, 255, 0.06);
+      --toggle-bd:    rgba(255, 255, 255, 0.16);
+    }
+    [data-theme="light"] {
+      --bg:           #f7f7f8;
+      --fg:           #1c1c1e;
+      --fg-dim:       rgba(28, 28, 30, 0.55);
+      --fg-mute:      rgba(28, 28, 30, 0.35);
+      --input-line:   rgba(28, 28, 30, 0.22);
+      --btn-bg:       #1c1c1e;
+      --btn-fg:       #fff;
+      --btn-bg-hover: rgba(28, 28, 30, 0.85);
+      --toggle-bg:    rgba(0, 0, 0, 0.04);
+      --toggle-bd:    rgba(0, 0, 0, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; background: var(--bg); color: var(--fg);
+      font-family: var(--apple-stack);
+      -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
+    }
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 24px 40px;
+    }
+    .logo { font-weight: 500; font-size: 18px; letter-spacing: -0.015em;
+            color: var(--fg); text-decoration: none; }
+    .theme-toggle {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px; border-radius: 999px;
+      background: var(--toggle-bg); color: var(--fg);
+      border: 1px solid var(--toggle-bd); cursor: pointer; padding: 0;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .theme-toggle:hover { background: var(--toggle-bd); }
+    .theme-toggle svg { width: 16px; height: 16px; display: block; }
+    [data-theme="light"] .theme-toggle .icon-sun  { display: none; }
+    [data-theme="light"] .theme-toggle .icon-moon { display: block; }
+    .theme-toggle .icon-sun  { display: block; }
+    .theme-toggle .icon-moon { display: none; }
+    main { flex: 1; display: flex; align-items: center; justify-content: center;
+           padding: 0 32px; }
+    .card { width: 100%; max-width: 320px; text-align: center; }
+    .title {
+      font-weight: 400; font-size: 13px; letter-spacing: 0.02em;
+      text-transform: lowercase; color: var(--fg-dim);
+      margin-bottom: 28px;
+    }
+    form { display: flex; flex-direction: column; gap: 14px; }
+    input[type="text"] {
+      background: transparent; border: none;
+      border-bottom: 1px solid var(--input-line);
+      color: var(--fg); font-family: var(--apple-stack); font-weight: 300;
+      font-size: 22px; letter-spacing: 0.6em; padding: 10px 4px 10px 1.2em;
+      outline: none; text-align: center;
+      transition: border-color .2s ease;
+    }
+    input[type="text"]:focus { border-bottom-color: var(--fg); }
+    button {
+      margin-top: 10px; background: var(--btn-bg); color: var(--btn-fg);
+      border: none; border-radius: 999px; padding: 11px 20px;
+      font-family: var(--apple-stack); font-weight: 500; font-size: 13px;
+      letter-spacing: -0.005em; cursor: pointer;
+      transition: background .2s ease;
+    }
+    button:hover { background: var(--btn-bg-hover); }
+    .error {
+      margin-top: 16px; font-size: 12px; text-transform: lowercase;
+      color: var(--fg-dim);
+    }
+    .hint {
+      margin-top: 18px; font-size: 11px; color: var(--fg-mute);
+      text-transform: lowercase; letter-spacing: 0.01em;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">Mostafa Hasan</a>
+    <button type="button" class="theme-toggle" onclick="toggleTheme()"
+            title="Toggle light / dark theme" aria-label="Toggle theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+    </button>
+  </header>
+  <main>
+    <div class="card">
+      <div class="title">verify</div>
+      <form method="post" action="/login/2fa">
+        <input type="text" name="code" inputmode="numeric" pattern="[0-9]*"
+               maxlength="8" autocomplete="one-time-code" autofocus required
+               placeholder="000000" />
+        <button type="submit">enter</button>
+      </form>
+      {% if error %}<div class="error">{{ error }}</div>{% endif %}
+      <div class="hint">6-digit code from your authenticator app</div>
+    </div>
+  </main>
+</body>
+</html>

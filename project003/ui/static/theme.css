@@ -1,0 +1,461 @@
+/* ==============================================================
+   MOSTAFA HASAN — CANONICAL DESIGN SYSTEM
+   ==============================================================
+
+   Single source of truth for color, type, spacing, radii, shadows,
+   and the core component primitives used across every page.
+
+   Loaded BEFORE every other stylesheet so its variables are in
+   scope. Page-specific CSS overrides component variants but must
+   not redefine these tokens.
+
+   Naming convention:
+     --color-*        backgrounds, borders, text, semantics
+     --space-*        padding/margin/gap scale
+     --radius-*       corner rounding
+     --text-*         font sizes
+     --font-*         font families
+     --shadow-*       elevation effects
+
+   Legacy aliases (--bg/--panel/--border/--text/--dim/--green/...)
+   are kept at the bottom so older CSS doesn't break during the
+   migration; new code SHOULD use the canonical --color-* names.
+   ==============================================================*/
+
+:root {
+  /* ── Surfaces · Apple dark-mode elevation ─────────────────── */
+  --color-bg:           #000000;
+  --color-surface-1:    #141416;    /* low-elevation card */
+  --color-surface-2:    #1c1c1f;    /* hover / elevated */
+  --color-surface-3:    #232327;    /* highest (modal, tooltip) */
+  --color-surface-tint: rgba(255,255,255,0.02);   /* sub-row hover, inset zone */
+
+  /* ── Borders ──────────────────────────────────────────────── */
+  --color-border-subtle: rgba(255,255,255,0.04);
+  --color-border:        rgba(255,255,255,0.08);
+  --color-border-strong: rgba(255,255,255,0.16);
+
+  /* ── Text ──────────────────────────────────────────────────── */
+  --color-text:        #f5f5f7;
+  --color-text-dim:    rgba(245,245,247,0.55);
+  --color-text-mute:   rgba(245,245,247,0.32);
+
+  /* ── Semantic ─────────────────────────────────────────────── */
+  --color-pos:    #00e676;     /* gains, profitable, green-light */
+  --color-neg:    #ff4d6d;     /* losses, errors, red-light */
+  --color-warn:   #ffb300;     /* attention, stale, halt */
+  --color-info:   #4f9eff;     /* informational accent (entry events, etc.) */
+
+  /* Translucent versions for backgrounds (tinted regions) */
+  --color-pos-bg-low:    rgba(0,230,118,0.06);
+  --color-pos-bg-mid:    rgba(0,230,118,0.18);
+  --color-pos-bg-high:   rgba(0,230,118,0.32);
+  --color-neg-bg-low:    rgba(255,77,109,0.06);
+  --color-neg-bg-mid:    rgba(255,77,109,0.18);
+  --color-neg-bg-high:   rgba(255,77,109,0.32);
+  --color-warn-bg:       rgba(255,179,0,0.10);
+  --color-info-bg:       rgba(79,158,255,0.10);
+
+  /* ── Shadows / elevation ──────────────────────────────────── */
+  --shadow-inset-top:  inset 0 1px 0 rgba(255,255,255,0.04);
+  --shadow-modal:      0 12px 40px rgba(0,0,0,0.5);
+
+  /* ── Radii ────────────────────────────────────────────────── */
+  --radius-sm:  4px;     /* buttons, small chips */
+  --radius-md:  6px;     /* metric cells */
+  --radius-lg:  8px;     /* cards */
+  --radius-xl:  12px;    /* large modals */
+  --radius-pill: 999px;  /* status pills */
+
+  /* ── Spacing scale ────────────────────────────────────────── */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+
+  /* ── Typography ───────────────────────────────────────────── */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+               'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', monospace;
+
+  /* Type scale — calibrated for dense quant-firm UI */
+  --text-9:   9px;     /* meta labels (UPPERCASE LETTER-SPACED) */
+  --text-10:  10px;    /* sub-text, status pill */
+  --text-11:  11px;    /* table cells */
+  --text-12:  12px;    /* body text */
+  --text-13:  13px;    /* card headers */
+  --text-14:  14px;    /* page headers */
+  --text-16:  16px;    /* metric vals (compact) */
+  --text-20:  20px;    /* metric vals (default) */
+  --text-24:  24px;    /* metric vals (hero) */
+
+  --line-tight:  1.2;
+  --line-normal: 1.4;
+  --line-loose:  1.6;
+
+  --tracking-tight:  -0.01em;
+  --tracking-label:  0.12em;       /* uppercase labels (= ~1.2px at 10px) */
+  --tracking-meta:   0.14em;       /* tiniest labels */
+
+  /* ── Z-index scale ────────────────────────────────────────── */
+  --z-modal:   1000;
+  --z-toast:   1100;
+  --z-tooltip: 1200;
+}
+
+/* ── Light theme override ───────────────────────────────────────
+   Activated by `<html data-theme="light">`. theme-init.js sets the
+   attribute before first paint based on localStorage.themeMode.
+   Every override below is a flip of the same token defined above —
+   no new variable names, no component CSS changes needed. */
+[data-theme="light"] {
+  --color-bg:           #f7f7f8;
+  --color-surface-1:    #ffffff;
+  --color-surface-2:    #f1f1f3;
+  --color-surface-3:    #e7e7ea;
+  --color-surface-tint: rgba(0,0,0,0.025);
+
+  --color-border-subtle: rgba(0,0,0,0.06);
+  --color-border:        rgba(0,0,0,0.10);
+  --color-border-strong: rgba(0,0,0,0.20);
+
+  --color-text:        #1c1c1e;
+  --color-text-dim:    rgba(28,28,30,0.62);
+  --color-text-mute:   rgba(28,28,30,0.40);
+
+  /* Semantic colors shift a notch darker so they remain readable on
+     light surfaces (the dark palette greens/reds glow over black but
+     wash out on white). */
+  --color-pos:    #1ea672;
+  --color-neg:    #d6314c;
+  --color-warn:   #c77800;
+  --color-info:   #2972d1;
+
+  --color-pos-bg-low:    rgba(30,166,114,0.08);
+  --color-pos-bg-mid:    rgba(30,166,114,0.20);
+  --color-pos-bg-high:   rgba(30,166,114,0.34);
+  --color-neg-bg-low:    rgba(214,49,76,0.08);
+  --color-neg-bg-mid:    rgba(214,49,76,0.20);
+  --color-neg-bg-high:   rgba(214,49,76,0.34);
+  --color-warn-bg:       rgba(199,120,0,0.12);
+  --color-info-bg:       rgba(41,114,209,0.10);
+
+  --shadow-inset-top:  inset 0 1px 0 rgba(0,0,0,0.03);
+  --shadow-modal:      0 12px 40px rgba(0,0,0,0.18);
+}
+
+/* Modal backdrop in light mode shouldn't be black-on-black-on-black */
+[data-theme="light"] .modal-backdrop,
+[data-theme="light"] .acc-modal,
+[data-theme="light"] .td-modal {
+  background: rgba(0,0,0,0.35);
+}
+
+/* Selection highlight in light mode */
+[data-theme="light"] body.q-page ::selection {
+  background: rgba(41,114,209,0.25);
+  color: var(--color-text);
+}
+
+/* ── Legacy alias compatibility ─────────────────────────────────
+   Existing CSS uses these older names. Keep them mapped to the
+   canonical tokens so nothing breaks during the migration. New
+   code should use the --color-* / --space-* / --text-* names. */
+:root {
+  --bg:         var(--color-bg);
+  --panel:      var(--color-surface-1);
+  --border:     var(--color-border);
+  --text:       var(--color-text);
+  --dim:        var(--color-text-dim);
+  --green:      var(--color-pos);
+  --red:        var(--color-neg);
+  --amber:      var(--color-warn);
+  --accent:     var(--color-info);
+  --btn-bg:     var(--color-surface-2);
+  --btn-hover:  var(--color-surface-3);
+}
+
+/* ── Theme toggle button (sun/moon) ─────────────────────────────
+   Lives in the header-right cluster next to the paper/cash switch.
+   The sun shows when the current theme is dark (clicking → light),
+   the moon shows when light (clicking → dark). */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  padding: 0;
+  margin-right: var(--space-3);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.theme-toggle:hover {
+  background: var(--color-surface-3);
+}
+.theme-toggle svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+/* Show the right glyph for the current mode (clicking toggles to the
+   OTHER mode, so the icon previews the target). */
+[data-theme="light"] .theme-toggle .icon-sun  { display: none; }
+[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+.theme-toggle .icon-sun  { display: block; }
+.theme-toggle .icon-moon { display: none; }
+
+/* ============================================================
+   COMPONENT PRIMITIVES — shared by every page
+   ============================================================*/
+
+/* ── Page body ───────────────────────────────────────────────── */
+body.q-page {
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+  font-family: var(--font-sans) !important;
+  letter-spacing: var(--tracking-tight) !important;
+  padding: var(--space-4) !important;
+  gap: var(--space-3) !important;
+  margin: 0;
+}
+
+body.q-page ::selection {
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+}
+
+/* ── Universal card ──────────────────────────────────────────── */
+.surface-card,
+body.q-page .panel,
+body.q-page .q-panel,
+body.q-page .dash-card,
+body.q-page .status-card,
+body.q-page .dash-metric {
+  background: var(--color-surface-1) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-inset-top) !important;
+  border-radius: var(--radius-lg) !important;
+}
+
+/* Tighter metric cards keep their own radius for density */
+body.q-page .dash-metric {
+  border-radius: var(--radius-md) !important;
+}
+
+/* ── Universal "card header" ────────────────────────────────── */
+.surface-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-13);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text);
+}
+
+/* ── Universal label (small caps, dim) ──────────────────────── */
+.label-meta {
+  font-size: var(--text-9);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+/* ── Mono helpers ───────────────────────────────────────────── */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Semantic value colors ──────────────────────────────────── */
+.pnl-pos  { color: var(--color-pos) !important; }
+.pnl-neg  { color: var(--color-neg) !important; }
+.pnl-zero { color: var(--color-text-dim) !important; }
+.pnl-warn { color: var(--color-warn) !important; }
+.pnl-info { color: var(--color-info) !important; }
+
+/* ── Pill primitive ─────────────────────────────────────────── */
+.pill, .dash-pill {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  font-size: var(--text-9);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-tint);
+  color: var(--color-text-dim);
+  font-family: var(--font-sans);
+}
+.pill::before, .dash-pill::before {
+  content: '';
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill.ok, .pill.active, .dash-pill.active {
+  color: var(--color-pos);
+  background: var(--color-pos-bg-low);
+  border-color: rgba(0,230,118,0.4);
+}
+.pill.warn, .dash-pill.warn, .dash-pill.armed {
+  color: var(--color-warn);
+  background: var(--color-warn-bg);
+  border-color: rgba(255,179,0,0.4);
+}
+.pill.bad, .pill.error, .dash-pill.error {
+  color: var(--color-neg);
+  background: var(--color-neg-bg-low);
+  border-color: rgba(255,77,109,0.4);
+}
+.dash-pill.info, .pill.info {
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  border-color: rgba(79,158,255,0.4);
+}
+.dash-pill.done {
+  color: #b388ff;
+  background: rgba(179,136,255,0.08);
+  border-color: rgba(179,136,255,0.4);
+}
+.dash-pill.idle, .pill.idle { color: var(--color-text-dim); }
+
+/* ── Button primitive ───────────────────────────────────────── */
+.btn, .acc-btn {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-11);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  cursor: pointer;
+  letter-spacing: 0;
+  transition: background-color 0.1s ease;
+}
+.btn:hover, .acc-btn:hover {
+  background: var(--color-surface-3);
+}
+.btn:focus, .acc-btn:focus {
+  outline: 1px solid var(--color-border-strong);
+  outline-offset: -1px;
+}
+
+/* ── Form controls ──────────────────────────────────────────── */
+/* These need !important because mh-theme.css aggressively styles
+   every `body.q-page select` / `body.q-page input` with !important
+   borders+padding, which would otherwise eat the canonical box
+   styling on `.acc-select` and `.acc-btn`. Higher specificity +
+   !important here ensures the boxed form-control look wins on every
+   page (attribution, accounting, etc.). */
+body.q-page select.acc-select,
+body.q-page .acc-select,
+body.q-page select.q-input,
+body.q-page input.q-input {
+  background: var(--color-surface-tint) !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-border) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: var(--space-1) var(--space-2) !important;
+  font-size: var(--text-12) !important;
+  font-family: var(--font-sans) !important;
+  outline: none;
+  appearance: auto;
+}
+body.q-page select.acc-select:focus,
+body.q-page .acc-select:focus {
+  border-color: var(--color-border-strong) !important;
+}
+
+body.q-page .acc-btn,
+body.q-page button.acc-btn {
+  background: var(--color-surface-2) !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: var(--space-1) var(--space-3) !important;
+  font-size: var(--text-11) !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  letter-spacing: 0 !important;
+}
+body.q-page .acc-btn:hover,
+body.q-page button.acc-btn:hover {
+  background: var(--color-surface-3) !important;
+}
+
+/* ── Universal table ───────────────────────────────────────── */
+.q-table, .dash-trades-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-11);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.q-table th, .dash-trades-tbl th {
+  position: sticky; top: 0;
+  background: var(--color-surface-1);
+  text-align: left;
+  font-weight: 700;
+  font-size: var(--text-9);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  z-index: 1;
+}
+.q-table th.r, .dash-trades-tbl th.r { text-align: right; }
+.q-table td, .dash-trades-tbl td {
+  padding: var(--space-1) var(--space-3) calc(var(--space-1) + 2px);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.q-table td.r, .dash-trades-tbl td.r { text-align: right; }
+.q-table tr:hover td, .dash-trades-tbl tr:hover td {
+  background: var(--color-surface-tint);
+}
+
+/* Empty-state row */
+.dash-trades-empty {
+  text-align: center !important;
+  padding: var(--space-8) !important;
+  color: var(--color-text-dim);
+}
+
+/* ── Universal modal ───────────────────────────────────────── */
+.modal-backdrop,
+.acc-modal,
+.td-modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: var(--z-modal);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-body,
+.acc-modal-body,
+.td-modal-body {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-inset-top), var(--shadow-modal) !important;
+  border-radius: var(--radius-lg) !important;
+}
+
+/* Clickable row affordance (drill-down) */
+.td-row-clickable { cursor: pointer; }
+.td-row-clickable:hover td { background: var(--color-surface-tint) !important; }

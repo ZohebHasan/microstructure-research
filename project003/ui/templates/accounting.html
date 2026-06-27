@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Accounting — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=4" />
+  <link rel="stylesheet" href="/static/accounting.css?v=5" />
+  <link rel="stylesheet" href="/static/trade-detail.css?v=2" />
+</head>
+<body class="q-page acc-page">
+  {% include "header.html" %}
+
+  <main class="acc-main">
+
+    <!-- ── Top: period selector + filters ───────────────────────── -->
+    <section class="acc-controls">
+      <div class="acc-control-group">
+        <span class="acc-control-label">Owner</span>
+        <select id="owner-select" class="acc-select">
+          <option value="">all models</option>
+          <option value="model001">model 001</option>
+          <option value="model002">model 002</option>
+        </select>
+      </div>
+      <div class="acc-control-group acc-control-month">
+        <button class="acc-btn" id="month-prev">‹</button>
+        <span id="month-label" class="mono">—</span>
+        <button class="acc-btn" id="month-next">›</button>
+      </div>
+      <div class="acc-control-group acc-paper-hint mono" id="mode-hint">—</div>
+    </section>
+
+    <!-- ── Portfolio current value (live from IBKR) ─────────────── -->
+    <section class="dash-strip">
+      <div class="dash-metric">
+        <span class="dash-metric-label">Portfolio · current value</span>
+        <span class="dash-metric-val mono" id="t-portfolio">—</span>
+        <span class="dash-metric-sub mono" id="t-portfolio-sub">—</span>
+      </div>
+    </section>
+
+    <!-- ── Period totals strip ──────────────────────────────────── -->
+    <section class="dash-strip">
+      <div class="dash-metric">
+        <span class="dash-metric-label">Today</span>
+        <span class="dash-metric-val mono" id="t-today">—</span>
+        <span class="dash-metric-sub mono" id="t-today-sub">—</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">WTD</span>
+        <span class="dash-metric-val mono" id="t-wtd">—</span>
+        <span class="dash-metric-sub mono" id="t-wtd-sub">—</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">MTD</span>
+        <span class="dash-metric-val mono" id="t-mtd">—</span>
+        <span class="dash-metric-sub mono" id="t-mtd-sub">—</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">YTD</span>
+        <span class="dash-metric-val mono" id="t-ytd">—</span>
+        <span class="dash-metric-sub mono" id="t-ytd-sub">—</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Lifetime</span>
+        <span class="dash-metric-val mono" id="t-life">—</span>
+        <span class="dash-metric-sub mono" id="t-life-sub">—</span>
+      </div>
+    </section>
+
+    <!-- ── Two-column: calendar (left) + metrics (right) ────────── -->
+    <section class="acc-grid">
+
+      <!-- Calendar -->
+      <div class="dash-card acc-cal-card">
+        <header class="dash-card-head">
+          <h2>Calendar · daily P&amp;L</h2>
+          <span class="dash-card-sub mono" id="cal-summary">—</span>
+        </header>
+        <div class="acc-cal-weekheader">
+          <span>Sun</span><span>Mon</span><span>Tue</span>
+          <span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div class="acc-cal-grid" id="cal-grid">
+          <!-- populated by accounting.js -->
+        </div>
+        <div class="acc-cal-legend">
+          <span class="cal-legend-dot cal-pos-low"></span>&lt;$50
+          <span class="cal-legend-dot cal-pos-mid"></span>&lt;$200
+          <span class="cal-legend-dot cal-pos-high"></span>≥$200
+          <span class="cal-legend-dot cal-neg-low"></span>&gt;-$50
+          <span class="cal-legend-dot cal-neg-mid"></span>&gt;-$200
+          <span class="cal-legend-dot cal-neg-high"></span>≤-$200
+        </div>
+      </div>
+
+      <!-- Metrics + scorecard for selected period (current month) -->
+      <div class="dash-card acc-metrics-card">
+        <header class="dash-card-head">
+          <h2>Month metrics</h2>
+          <span class="dash-card-sub mono" id="m-month-label">—</span>
+        </header>
+        <div class="acc-metrics-grid">
+          <div class="acc-metric-row"><span>realized pnl</span><span class="mono" id="m-realized">—</span></div>
+          <div class="acc-metric-row"><span>trades</span><span class="mono" id="m-trades">—</span></div>
+          <div class="acc-metric-row"><span>wins / losses / be</span><span class="mono" id="m-wl">—</span></div>
+          <div class="acc-metric-row"><span>win rate</span><span class="mono" id="m-wr">—</span></div>
+          <div class="acc-metric-row"><span>profit factor</span><span class="mono" id="m-pf">—</span></div>
+          <div class="acc-metric-row"><span>gross profit</span><span class="mono" id="m-gp">—</span></div>
+          <div class="acc-metric-row"><span>gross loss</span><span class="mono" id="m-gl">—</span></div>
+          <div class="acc-metric-row"><span>avg win / loss</span><span class="mono" id="m-avg">—</span></div>
+          <div class="acc-metric-row"><span>largest win</span><span class="mono" id="m-lw">—</span></div>
+          <div class="acc-metric-row"><span>largest loss</span><span class="mono" id="m-ll">—</span></div>
+          <div class="acc-metric-row"><span>max drawdown</span><span class="mono" id="m-mdd">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Equity + drawdown charts ─────────────────────────────── -->
+    <section class="dash-card acc-chart-card">
+      <header class="dash-card-head">
+        <h2>Equity curve · last 90 days</h2>
+        <span class="dash-card-sub mono" id="equity-summary">—</span>
+      </header>
+      <div id="equity-chart" class="acc-chart"></div>
+      <div id="equity-fallback" class="acc-chart-fallback" style="display:none;">
+        Chart library failed to load. Showing daily P&amp;L in the table below.
+      </div>
+    </section>
+
+    <section class="dash-card acc-chart-card">
+      <header class="dash-card-head">
+        <h2>Drawdown · underwater</h2>
+        <span class="dash-card-sub mono" id="dd-summary">—</span>
+      </header>
+      <div id="dd-chart" class="acc-chart"></div>
+    </section>
+
+    <!-- ── Risk-adjusted metrics strip ──────────────────────────── -->
+    <section class="dash-strip dash-strip-5">
+      <div class="dash-metric">
+        <span class="dash-metric-label">Sharpe · annualized</span>
+        <span class="dash-metric-val mono" id="r-sharpe">—</span>
+        <span class="dash-metric-sub mono">≥1 good · ≥2 great</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Sortino · downside</span>
+        <span class="dash-metric-val mono" id="r-sortino">—</span>
+        <span class="dash-metric-sub mono">downside-only sharpe</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Calmar · return / MDD</span>
+        <span class="dash-metric-val mono" id="r-calmar">—</span>
+        <span class="dash-metric-sub mono">lifetime return / drawdown</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Expectancy · $/trade</span>
+        <span class="dash-metric-val mono" id="r-exp">—</span>
+        <span class="dash-metric-sub mono" id="r-exp-sub">avg pnl per trade</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Max Drawdown · life</span>
+        <span class="dash-metric-val mono" id="r-mdd">—</span>
+        <span class="dash-metric-sub mono">peak-to-trough $</span>
+      </div>
+    </section>
+
+    <!-- ── Monthly returns matrix (year × month) ────────────────── -->
+    <section class="dash-card acc-matrix-card">
+      <header class="dash-card-head">
+        <h2>Monthly returns · <span id="matrix-year-label">—</span></h2>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="acc-btn" id="matrix-year-prev">‹</button>
+          <span class="dash-card-sub mono" id="matrix-annual">—</span>
+          <button class="acc-btn" id="matrix-year-next">›</button>
+        </div>
+      </header>
+      <div class="acc-matrix" id="matrix-grid"></div>
+    </section>
+
+    <!-- ── Daily P&L table ──────────────────────────────────────── -->
+    <section class="dash-card dash-trades-card">
+      <header class="dash-card-head">
+        <h2>Daily P&amp;L · last 30 days</h2>
+        <span class="dash-card-sub mono" id="daily-summary">—</span>
+      </header>
+      <div class="dash-trades-wrap">
+        <table class="dash-trades-tbl mono">
+          <thead>
+            <tr>
+              <th>date</th>
+              <th class="r">trades</th>
+              <th class="r">wins</th>
+              <th class="r">losses</th>
+              <th class="r">be</th>
+              <th class="r">largest win</th>
+              <th class="r">largest loss</th>
+              <th class="r">pnl</th>
+              <th>by model</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody">
+            <tr><td colspan="9" class="dash-trades-empty">loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Day-drilldown modal -->
+  <div id="day-modal" class="acc-modal" style="display:none;">
+    <div class="acc-modal-body">
+      <header class="acc-modal-head">
+        <h3 id="day-modal-title">—</h3>
+        <button class="acc-modal-close" onclick="closeDayModal()">×</button>
+      </header>
+      <div id="day-modal-content">loading…</div>
+    </div>
+  </div>
+
+  <!-- TradingView lightweight-charts — same engine TradingView uses for
+       its financial charts. Tiny (~40KB), no API limits, no key. Falls
+       back gracefully if the CDN is unreachable (see acc-chart-fallback). -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/trade-detail.js?v=1"></script>
+  <script src="/static/accounting.js?v=8"></script>
+</body>
+</html>

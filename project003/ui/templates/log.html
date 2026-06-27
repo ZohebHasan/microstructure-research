@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/static/theme-init.js?v=1"></script>
+  <title>Trade Log — Mostafa Hasan</title>
+  <link rel="stylesheet" href="/static/styles.css?v=314" />
+  <link rel="stylesheet" href="/static/quant.css?v=11" />
+  <link rel="stylesheet" href="/static/mh-theme.css?v=17" />
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+</head>
+<body class="q-page log-page">
+
+{% include "header.html" %}
+
+<main class="log-shell">
+  <!-- LEFT: P&L Summary -->
+  <aside class="panel log-sidebar">
+    <div class="panel-title-row">
+      <h2>p&amp;l</h2>
+      <!-- Manual desk is dismantled — only model 001 is selectable. The
+           "all" tab is preserved for future models but currently equals
+           model 001. -->
+      <div class="acct-dept-tabs">
+        <button class="acct-tab active" id="tab-all" onclick="setDept('all')">all</button>
+        <button class="acct-tab" id="tab-model001" onclick="setDept('model001')">m1</button>
+      </div>
+    </div>
+
+    <!-- Capital -->
+    <div class="acct-capital" id="acct-capital">
+      <div class="acct-capital-header" id="acct-capital-header">capital</div>
+      <ul class="acct-stat-list">
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">model 001</span>
+          <span class="acct-stat-value" id="cap-m1">—</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Summary -->
+    <div class="acct-summary" id="acct-summary">
+      <ul class="acct-stat-list">
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">total p&amp;l</span>
+          <span class="acct-stat-value" id="stat-total-pnl">$0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">win rate</span>
+          <span class="acct-stat-value" id="stat-win-rate">0%</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">trades</span>
+          <span class="acct-stat-value" id="stat-trades">0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">profit factor</span>
+          <span class="acct-stat-value" id="stat-pf">0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">avg win</span>
+          <span class="acct-stat-value positive" id="stat-avg-win">$0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">avg loss</span>
+          <span class="acct-stat-value negative" id="stat-avg-loss">$0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">best trade</span>
+          <span class="acct-stat-value positive" id="stat-best">$0</span>
+        </li>
+        <li class="acct-stat-row-inline">
+          <span class="acct-stat-label">worst trade</span>
+          <span class="acct-stat-value negative" id="stat-worst">$0</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Daily P&L chart -->
+    <div class="acct-daily-chart" id="acct-daily-chart">
+      <div class="log-section-title">daily p&amp;l</div>
+      <div class="acct-bars" id="acct-bars"></div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: Trade List -->
+  <section class="panel log-detail">
+    <div class="panel-title-row">
+      <h2>trade log</h2>
+      <button class="log-refresh-btn" onclick="refreshAll()">refresh</button>
+    </div>
+
+    <div class="acct-trade-list" id="acct-trade-list">
+      <div class="log-empty">Loading trades...</div>
+    </div>
+
+    <!-- Trade detail (shown when a trade is clicked) -->
+    <div class="acct-trade-detail hidden" id="acct-trade-detail">
+      <div class="log-detail-header">
+        <div>
+          <div class="log-detail-title" id="detail-title">—</div>
+          <div class="log-detail-subtitle" id="detail-subtitle">—</div>
+        </div>
+        <button class="log-refresh-btn" onclick="closeDetail()">back to list</button>
+      </div>
+      <div class="log-summary-grid" id="detail-summary"></div>
+      <div class="log-detail-section">
+        <div class="log-section-title">events</div>
+        <div class="log-timeline" id="detail-events"></div>
+      </div>
+      <details class="log-raw">
+        <summary>raw trade data</summary>
+        <pre id="detail-raw">no data</pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script src="/static/log.js?v=99"></script>
+</body>
+</html>

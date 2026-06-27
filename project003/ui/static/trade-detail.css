@@ -1,0 +1,143 @@
+/* Shared trade drill-down modal — used from /dashboard and /accounting.
+   Wide modal with two columns: tick chart (left) + event timeline (right).
+   On narrow screens stacks vertically. */
+
+.td-modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 1100;
+  display: flex; align-items: center; justify-content: center;
+}
+.td-modal-body {
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-inset-top),
+              0 12px 40px rgba(0,0,0,0.5);
+  border-radius: 10px;
+  width: min(1100px, 95vw);
+  max-height: 92vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.td-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+.td-modal-head h3 {
+  margin: 0;
+  font-size: 14px; font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text);
+}
+.td-modal-head .td-close {
+  background: none; border: none; color: var(--dim);
+  font-size: 24px; line-height: 1; cursor: pointer;
+  padding: 0 8px;
+}
+.td-modal-head .td-close:hover { color: var(--text); }
+
+/* ── Header strip (key facts) ──────────────────────────────────────── */
+.td-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+@media (max-width: 800px) { .td-strip { grid-template-columns: repeat(3, 1fr); } }
+.td-stat {
+  display: flex; flex-direction: column; gap: 2px;
+}
+.td-stat-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--dim);
+}
+.td-stat-val {
+  font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* ── Two-column body: chart | timeline ───────────────────────────── */
+.td-body {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 12px;
+  padding: 12px 18px;
+  flex: 1;
+  overflow: hidden;
+  min-height: 320px;
+}
+@media (max-width: 900px) { .td-body { grid-template-columns: 1fr; } }
+
+.td-chart-wrap {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0;
+}
+.td-chart-title {
+  font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--dim);
+}
+#td-chart, #td-pnl-chart {
+  width: 100%;
+  height: 200px;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 4px;
+}
+
+.td-timeline-wrap {
+  display: flex; flex-direction: column; gap: 6px;
+  overflow-y: auto;
+  max-height: 100%;
+}
+.td-timeline-title {
+  font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--dim);
+  margin-bottom: 4px;
+}
+.td-event {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  border-left: 2px solid rgba(255,255,255,0.08);
+  background: var(--color-surface-tint);
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.td-event-time {
+  color: var(--dim);
+  font-size: 10px;
+}
+.td-event-body strong {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.td-event-body div {
+  color: var(--dim);
+  font-size: 10px;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* Event type tags */
+.td-event[data-type="entry_fill"]    { border-left-color: var(--color-pos); }
+.td-event[data-type="exit_fill"]     { border-left-color: #b388ff; }
+.td-event[data-type="exit_signal"]   { border-left-color: var(--color-warn); }
+.td-event[data-type="entry_decision"]{ border-left-color: var(--color-info); }
+.td-event[data-type="market_snapshot"]{ border-left-color: rgba(255,255,255,0.10); }
+
+.td-loading, .td-empty {
+  text-align: center;
+  padding: 32px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.td-row-clickable { cursor: pointer; }
+.td-row-clickable:hover td { background: rgba(255,255,255,0.04); }
