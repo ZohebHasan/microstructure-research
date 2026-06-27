@@ -10,7 +10,7 @@
 # Reduces ~720 hr/mo billable to ~210 hr/mo (~70% savings).
 set -euo pipefail
 
-INSTANCE_ID="i-0fe942cc675acd0af"
+INSTANCE_ID="${INSTANCE_ID}"
 REGION="us-east-1"
 ACTION="${1:-}"
 LOG="$HOME/.ec2_schedule.log"

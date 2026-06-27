@@ -1,4 +1,5 @@
 """Data IO — read book_features_v3 parquets from S3 or local, never
+import os
 materialise raw files to disk in bulk.
 
 The local clone has 162 of 969 trading days (2022-09-01 → 2024-02-14).
@@ -17,10 +18,10 @@ import pandas as pd
 import pyarrow.fs as pafs
 import pyarrow.parquet as pq
 
-REPO = Path("/Users/zohebhasan/mostafaHasan")
+REPO = Path(__file__).resolve().parents[3]
 LOCAL_V3 = REPO / "data" / "book_features_v3"
 LOCAL_V3_CACHE = REPO / "data" / "v3_cache"  # populated by prefetch_v3.py
-S3_BUCKET = "mostafahasan-training-data"
+S3_BUCKET = os.environ.get("S3_BUCKET", "your-bucket")
 S3_PREFIX = "book_features_v3"
 S3_REGION = "us-east-1"
 

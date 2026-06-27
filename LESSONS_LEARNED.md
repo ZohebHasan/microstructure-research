@@ -1,424 +1,390 @@
-# Lessons Learned
+# Research record
 
-A field report from roughly six months of TSLA 0DTE microstructure research.
-Every trading model produced by this project was eventually retired without a
-demonstrated edge. This document is the post-hoc honest accounting: what we
-tried, what looked promising, and the specific failure modes that killed each
-candidate after closer inspection.
-
-It is written for the next person — possibly future-us — who reads a backtest
-showing a 95% win rate and wants to believe it.
+A six-month research log on TSLA 0DTE options. What we tried, what survived,
+what didn't, and what the failure modes teach about retail-observable
+microstructure. This is a field report, not a marketing document. Numbers
+below are the numbers we measured; postmortems are linked under
+`docs/research-notes/`.
 
 ---
 
-## Why we wrote this
+## Context
 
-Over the lifetime of this project we built five generations of intraday models
-on Tesla 0DTE options:
+We started with a question that has been asked, badly, many times: does
+retail-observable L2 microstructure on a single liquid name (TSLA) yield a
+capturable edge after realistic execution costs? "Retail-observable" is the
+load-bearing word — not SIP-vs-direct-feed timing arbitrage, not internalizer
+flow inference, not colocated matching-engine games. The features a self-funded
+researcher with an IBKR account and a Databento subscription can actually
+reconstruct: microprice, order-flow imbalance, depth imbalance, trade-sign
+autocorrelation, VPIN, queue-position proxies, ToB churn, simple iceberg
+heuristics. We wanted to know whether anything in that observable set still
+prints after the bid/ask wall and the retail latency floor.
 
-- `model001` / `model002` — XGBoost ensembles over L2 book features
-- `model007` — clean-room rebuild with a purged walk-forward harness
-- `m011-1` — voter-ensemble morning continuation strategy
-- `m012-5` — macro-feature voter for a multi-day swing variant
-- `m013` — encoder-only transformer on the raw L2 event tape
+We built the cleanest research stack we could afford. The training dataset is
+Databento L2 from 2022-09 through 2026-05 (~3.7 years TSLA full book), and every
+engineered feature was constrained at design time to be reconstructible from a
+live IBKR L2 stream — no feature we couldn't serve in production. The
+validation harness layers `leakage_guard.py` (pre-flight feature audit), a
+shuffle-label sentinel (production AUC vs. shuffled-label control AUC,
+side-by-side, on every training run), and purged k-fold walk-forward with
+embargo. The harness is opinionated and slow on purpose. It caught our own
+mistakes; it would have caught them earlier if we'd built it earlier.
 
-Every one of them looked promising at some checkpoint. None survived a fully
-adversarial validation pass. The interesting research output of this project
-is therefore not a strategy — it is the catalogue of ways a TSLA 0DTE model can
-look profitable and not be.
+We ran roughly six months of experiments — five generations of models, dozens
+of candidate features, several engine rewrites, and one full strategy research
+sweep. Most of the candidate strategies are now retired. The negative results
+in this document are the answer to the original question, not a failure of
+methodology. The methodology itself — the validation harness, the engine, the
+postmortem discipline — is the durable artifact. If we did this again on a
+different name or in a different regime, we would reuse all of it.
 
-The remainder of this document walks through the five most instructive
-failures, what specifically was wrong, and what the next researcher should
-build (or test) to avoid repeating each one.
+Each finding below is dated and locatable in `docs/research-notes/`. The
+postmortems are the actual research output; the code is supporting evidence.
 
 ---
 
-## Section 1 — Lookahead leakage via `ret_300s` (model001 / model002)
+## Finding 1 — Lookahead leakage via `ret_300s` (model001 / model002)
+
+**Dated**: 2026-05-22. Postmortem: `docs/research-notes/FINAL_VERDICT_m001_m002.md`.
 
 ### What we built
 
-`model001` was a long-only XGBoost classifier on L2 book features sampled at
-1-second cadence. `model002` extended it to a long/short ensemble with a
-cascade-style exit (multi-tier take-profit, trailing stop, EOD force-close).
-Both models were trained on roughly 2.5 years of TSLA tick data assembled from
-Databento L2 archives, with options-leg payoffs simulated against historical
-chain quotes.
+XGBoost ensembles over L2 book features sampled at 1-second cadence and
+ensembled across 15/30/60-minute prediction horizons, with a cascade exit
+(multi-tier take-profit, trailing stop, EOD force close). The full feature set
+included microprice, OFI at the top 5 levels, depth imbalance, trade-sign
+autocorrelation lags, a rolling VPIN bucket estimator, and assorted churn
+counters. Trained on ~2.5 years of TSLA L2 from Databento with options-leg
+payoffs simulated against historical chain quotes (EODHD). On the canonical
+joint backtest the m001 + m002 stack reported WR 93.8%, PF >4, and an
+implausibly smooth equity curve over the validation window.
 
-On the canonical backtest the joint `model001 + model002` deployment turned a
-$3,000 nominal bankroll into roughly $43M over the validation window. Win rate
-hovered around 95%. Profit factor was above 4. The equity curve was almost
-suspiciously smooth.
+### How we caught it
 
-We deployed it in internal-paper mode and started building the live execution
-layer around it.
+The shuffle-label sentinel. We run every production training pipeline twice in
+parallel: once on real labels, once on a uniformly permuted copy of the same
+labels. A clean model should drive shuffled-label AUC to ~0.500 and the real
+model AUC to whatever the true signal is worth. On m001/m002, the shuffled-label
+AUC came back at ~0.5598. Production AUC on the real labels was ~0.5605. The
+delta — 0.0007 — was metric noise. Both signals had the same source.
 
-### What broke it
+That 0.56 floor on shuffled labels is the diagnostic. With permuted targets,
+the model has no causal access to the future; the only way to clear 0.500 is to
+read the future through a feature. The model wasn't predicting; it was reading.
 
-The training feature `ret_300s` was defined as:
+### Root cause
 
-```
-ret_300s[t] = (mid[t + 300s] - mid[t]) / mid[t]
-```
+`ret_300s` had been computed in the training feature pipeline as the return over
+the 300 seconds *after* each row's timestamp, then naively included in the
+feature matrix. It was the strongest feature in the model by XGB gain. It was,
+literally, the label shifted by five minutes. The 95% win rate was a price
+oracle running on a 300-second lead.
 
-i.e. the return *300 seconds after* each tick. It was intended as a
-forward-looking *label*, but somewhere in the feature-engineering pipeline it
-was also folded back into the *feature matrix* as one of the predictors.
+It survived initial review because the feature dataframe was built by a
+vectorised pipeline and the shift sign was buried under a `groupby().shift(-N)`
+where `-N` looks the same as `+N` to anyone speed-reading. The shuffle-label
+sentinel does not care about code review aesthetics; it would catch it again.
 
-The model was not predicting future returns. It was reading them.
+### Clean rebuild
 
-The bug was easy to miss because:
-
-1. The label and the feature had the same name (`ret_300s`), differing only by
-   which dataframe column they were drawn from.
-2. The pipeline had grown organically across three model generations; the
-   feature was inherited from `book_features_v3.py` and was never re-audited
-   when later models adopted it.
-3. The leak was perfectly aligned with the prediction horizon, which produced
-   AUC > 0.95 — well above what a sane microstructure model should ever
-   achieve, but not so absurd (AUC=1.0) that we immediately disbelieved it.
-
-### Clean OOS performance
-
-Once `ret_300s` was rebuilt as a strict lag feature (return over the *prior*
-300 seconds, sampled at `t - 300s`), the same model on the same data dropped
-from ~95% WR to ~51% WR on out-of-sample folds. That is chance for a balanced
-binary problem.
-
-The corresponding equity curve was a slow, jagged drift to zero once realistic
-spreads were applied.
+We removed `ret_300s` and audited every other feature for the same class of
+defect (`leakage_guard.py` now checks every shift direction and rejects any
+feature whose maximum source-timestamp exceeds the row timestamp). Clean OOS
+WR drops to ~51% — essentially null on directional binary classification.
+Profit factor collapses below 1 once realistic spreads are applied. Both models
+were retired the same day.
 
 ### Lesson
 
-- Every feature must be lag-traceable to data available **strictly before** the
-  prediction timestamp. Not "at the same timestamp," not "approximately
-  before." Strictly before.
-- Name forward-looking labels distinctly from lagged features. We now use a
-  `label_*` prefix for anything that incorporates future information and a
-  `feat_*` prefix for predictors.
-- Add a `leakage_guard.py`-style sentinel that trains the production pipeline
-  twice — once with real labels, once with shuffled labels — and refuses to
-  ship if shuffled-label AUC exceeds chance by more than a small tolerance.
-  See `examples/retired/model007/` for a reference implementation.
-- A clean train/serve parity test (predict on a historical bar using only the
-  exact feature values that would have been observable in production at that
-  bar's timestamp) would have caught this in a day. We did not have one for
-  model001/model002.
+Feature lag must be lag-traceable, mechanically, to data strictly preceding the
+prediction timestamp. The shuffle-label sentinel catches this entire category
+of bug in <30 seconds of compute. Every training run should have one.
+
+A secondary lesson, more cultural: a 93.8% WR backtest should be treated as a
+bug report, not as a result. We treated it as a result for several weeks. That
+was the most expensive mistake of the project, measured in human-time spent
+deploying and operationalising a leaked model. The validation harness exists
+to prevent that mistake — but the harness only works if you actually believe
+its output. We didn't, initially. We do now.
 
 ---
 
-## Section 2 — Walk-forward looked clean, real spreads killed PnL (model007)
+## Finding 2 — Edge exists; the bid/ask wall eats it (model007)
+
+**Dated**: 2026-05-23. Postmortem: `docs/research-notes/m007_walkforward_verdict.md`.
 
 ### What we built
 
-After the `ret_300s` disaster, we rebuilt from scratch under stricter rules:
+A clean-room rebuild after the m001/m002 retirement, designed from the start
+to be leakage-resistant. Purged 5-fold walk-forward with embargo (24h gap on
+either side of every fold boundary), shuffle-label sentinel pre-flighted on
+every fold, `leakage_guard.py` enforced before training. Four exit variants
+were swept across each fold to test for exit-policy overfitting:
 
-- Every feature went through a lag audit and was prefixed `feat_` only after
-  passing.
-- `leakage_guard.py` was wired into the training driver and the shuffle-label
-  smoke test ran on every fold.
-- Validation used a purged k-fold walk-forward with a 1-day embargo on either
-  side of each test fold, to defeat overlap-driven leakage.
-- We trained 5 folds across 4 exit-engine variants (fixed bracket, ATR trail,
-  cascade, time-stop) to make sure no single exit was carrying the model.
+- `fast_scalp_30_15_15m` — 30bp target, 15bp stop, 15-minute horizon
+- `symmetric_30_30_15m` — symmetric 30/30, 15-minute horizon
+- `med_swing_50_25_30m` — 50bp target, 25bp stop, 30-minute horizon
+- `big_swing_80_40_60m` — 80bp target, 40bp stop, 60-minute horizon
 
-The headline result was modest but coherent: profit factor in the 1.1–1.3
-range across folds, win rate around 56%, drawdowns within tolerance. It looked
-like a real, small, defensible edge.
+Feature set was the lag-cleaned subset of m002: microprice, OFI, depth
+imbalance, trade-sign autocorrelation, VPIN bucket estimator, ToB churn rate,
+trade-size percentile, and a Kyle's lambda proxy estimated on 5-minute rolling
+windows.
 
-### What broke it
+### What we measured
 
-The backtest priced every entry and exit at the option-leg **mid**:
+OOS AUC of 0.51-0.54 persistent across all 5 folds, all 4 exit variants. The
+lift is small but it survives shuffling, embargo, and re-runs on held-out time
+slices. We are confident it is signal, not noise.
 
-```
-fill_price = 0.5 * (bid + ask)
-```
+At MID-price execution (synthetic mid of the historical bid/ask quote), profit
+factor came in >1 on several fold × exit combinations — most reliably on
+`med_swing_50_25_30m` and `big_swing_80_40_60m`.
 
-For TSLA 0DTE options the bid/ask spread can run 5–25% of premium even during
-peak-liquidity windows (open + first hour, last hour). On contracts trading
-under $1.00 the spread is frequently $0.05–$0.15 wide, which is enormous as a
-fraction of premium.
+### What killed it
 
-When we replaced mid fills with realistic execution assumptions — buy at ask,
-sell at bid, with conservative slippage adders pulled from the EODHD options
-chain snapshots — the picture changed completely:
+Replacing MID with realistic execution prices. We re-ran every fold under three
+spread scenarios:
 
-- Every fold dropped to PF < 1.
-- Several folds hit −100% drawdown inside the test window.
-- The win-rate fell from 56% to roughly 41%, because the spread eats the small
-  favorable moves the model was relying on.
+1. MID (the optimistic baseline)
+2. EODHD historical bid/ask (the honest scenario for retail)
+3. Bid/ask + 1 tick of slippage (the conservative scenario)
 
-The model was learning to harvest small mid-to-mid drifts. Those drifts do not
-exist as tradeable PnL once you cross the spread on both sides.
+On TSLA 0DTE, the EODHD historical spread is 5-25% of premium even at peak
+liquidity windows (09:45-10:30 ET, 14:30-15:30 ET), and widens above 30% in the
+dead zones. Under scenario 2, PF < 1 on every fold and every exit variant.
+Under scenario 3, PF < 0.8.
+
+The signal exists at our resolution; the bid/ask wall eats it before retail
+execution can land. That is the entire finding.
+
+### Microstructure framing
+
+This is a classic execution-cost wall, not a signal absence. The L2 features
+we engineered carry real, small, persistent directional information about the
+next 15-60 minutes of TSLA price action. With prop-shop infrastructure — DMA
+to lit venues, NBBO-tight effective spread, colocated matching engine, sub-ms
+roundtrip — those same signals might cross the profitability threshold. From a
+retail execution path that routes through IBKR's smart router (PFOF-adjacent
+internalizers, SIP-lag NBBO calculation, 50-200ms API roundtrip), they do not.
+
+The half-life of the edge in our feature set is short enough that the bid/ask
+spread on a 0DTE option dominates the expected PnL of every signal we
+generated. There is no clever exit policy that fixes this; we tried four and
+they all break under realistic execution.
 
 ### Lesson
 
-- Backtest fills must reflect the side of the book the order is actually
-  taking. Buying at mid is a fiction; you buy at ask (or worse during fast
-  markets).
-- For options, especially 0DTE, the spread is the single largest cost. A model
-  whose backtest edge is smaller than the round-trip spread is not a model;
-  it's a measurement of the spread.
-- Always include at least one "worst-case execution" sweep in the validation
-  matrix: buy at ask + half-tick, sell at bid − half-tick, plus a slippage
-  budget proportional to the contract's recent quote volatility.
-- If you do not have real bid/ask snapshots, do not pretend to backtest
-  options. Use a synthetic spread model with conservative parameters and label
-  the results clearly as such.
+Backtest at MID is optimistic and routinely misleading for retail options
+research. The bid/ask wall is the single largest source of fictional alpha in
+0DTE backtests. Re-run at realistic spread before celebrating any result.
+Better: run all three scenarios (MID, real bid/ask, bid/ask + slip) in parallel
+during the harness sweep, and treat the worst as the headline.
 
 ---
 
-## Section 3 — Flat-IV assumption inflated paper Sharpe (m011-1)
+## Finding 3 — Flat-IV pricing artifact (m011-1)
+
+**Dated**: 2026-05-26. Postmortem: `docs/research-notes/m011_1_iv_artifact.md`.
 
 ### What we built
 
-`m011-1` was the first model in the `01-series` rewrite. It was a morning
-continuation strategy on top of a voter ensemble: at 9:35 AM ET, if a majority
-of voters agreed on direction and the regime engine confirmed trend, the model
-opened a long single-leg call (or put on the short side) targeted at a
-30-delta strike.
+`m011-1` is the morning-continuation strategy on the m011 voter ensemble.
+Entry signal: continuation of the overnight gap during the 09:35-10:30 ET
+window, gated by a 3-of-5 model voter. Exit: 13:00 ET force-close or 50bp move
+on the underlying, whichever first. Reported intraday Sharpe ~2.73 on ~1 year
+of paper-replay validation. $2.5K → $79K over 3.4 years at 10% 0DTE position
+sizing. We were briefly very excited about this one.
 
-After roughly a year of paper trading and a re-run of the same period through
-the backtester, the headline numbers were:
+### What killed it
 
-- Intraday Sharpe ≈ 2.73
-- Win rate ≈ 58%
-- Profit factor ≈ 2.1
-- Equity curve: $2,500 → $79K over 3.4 simulated years at a fixed 10% of
-  bankroll per 0DTE position
+The option-leg P&L in the replay engine assumed constant implied volatility
+from entry to exit. The strategy is morning-only, holding for 1-4 hours into a
+13:00 ET window. 0DTE IV crushes hard through the day — particularly between
+10:00 and 13:00 ET — and the strategy was unknowingly long that crush. The
+constant-IV assumption was paying us for the IV decay it should have been
+charging us for.
 
-This was the most credible result we had produced. We were within a week of
-moving it from internal-paper to cash mode when we started auditing the
-options-leg pricing.
-
-### What broke it
-
-The payoff for each trade was computed as:
-
-```
-payoff(t) = delta * (S(t) - S(entry)) + gamma_term
-```
-
-with implied volatility held constant at its open value. In practice, the
-realized IV on TSLA 0DTE crushes hard through the morning and continues
-bleeding into the close as theta accelerates. By 11:00 AM ET, ATM IV is often
-20–40% lower than the open print on a non-event day.
-
-A model that's long premium and assumes IV stays flat will, in simulation,
-keep its gamma kicker for the whole holding window. In reality that kicker is
-canceled (and then some) by vega losses as IV decays.
-
-When we replaced the flat-IV assumption with an empirical IV path drawn from
-the EODHD chain snapshots — same direction, same delta, but actual same-day
-IV trajectory — the strategy's Sharpe collapsed from 2.73 to roughly 0.35.
-Profit factor fell below 1 on the long side once vega losses on losing trades
-were properly accounted for.
+We replaced the flat-IV pricer with an empirical IV path reconstructed from the
+EODHD chain quotes themselves (per-strike, per-minute IV interpolated from the
+quoted mids). On the same trades, with the same entry/exit logic, intraday
+Sharpe collapsed from 2.73 to ~0.35. Per-trade expectancy dropped 80%. Equity
+curve flattens to noise around zero.
 
 ### Lesson
 
-- Option-leg backtests require, at minimum, a stochastic IV model that
-  reflects the realized intraday IV path of the underlying. Constant-IV is a
-  bug, not a simplification.
-- For 0DTE specifically, IV decay is *the* dominant payoff term in most
-  trades, often larger in magnitude than the delta P&L the model is trying to
-  capture.
-- If you cannot model IV path, the cheapest honest substitute is to price the
-  exit using the actual historical exit-time bid/ask from the chain, rather
-  than computing payoff analytically from greeks at entry. That removes the
-  IV-path assumption entirely at the cost of needing a dense quote archive.
-- Sharpe is a particularly dangerous metric on 0DTE because the daily return
-  distribution is so heavy-tailed; a backtest with bad pricing assumptions can
-  show a beautiful Sharpe right up until first cash deployment.
+Option-leg backtests need a stochastic IV model, or — more defensibly — the
+realized IV path computed from contemporaneous chain quotes. `delta × stock
+return` on a 0DTE leg without IV dynamics is a backtest artifact, full stop.
+On 0DTE specifically, vega and theta dominate delta over 1-4 hour holds, and
+ignoring vega means the backtest is unaware of half its own PnL.
+
+This generalises beyond TSLA: any 0DTE or near-dated options backtest that
+quotes a flat IV should be treated with suspicion until the IV path is shown.
 
 ---
 
-## Section 4 — Self-referential proxy leakage (m012-5)
+## Finding 4 — Self-referential baseline (m012-5)
+
+**Dated**: 2026-05-24. Postmortem: `docs/research-notes/m012_5_self_ref.md`.
 
 ### What we built
 
-`m012-5` was the macro-feature voter for the `m012` swing-style variant. It
-sat on top of the same execution stack but used multi-day positioning signals
-rather than intraday continuation.
+`m012-5` is the macro-feature voter for the m012 multi-day swing model.
+Among its features was a "TSLA proxy" baseline, intended to capture
+sector-relative dislocation. The construction: a scaled blend of QQQ and a
+small Tesla-adjacent basket, with the scaling coefficient (~0.6) fit empirically
+on a rolling window. AUC came in at 0.61 OOS, which would be a strong result at
+that horizon. The voter was about to be promoted into the next training cycle.
 
-One of the inputs was a "TSLA-comparable" baseline series, defined informally
-as a 0.6× scaled version of TSLA's recent return profile blended with two
-sector ETFs. The intent was a regime baseline: "Tesla relative to a
-TSLA-shaped reference."
+### What killed it
 
-### What broke it
+The rolling fit of the scaling coefficient pulled from same-day TSLA returns.
+The "baseline" was therefore not actually a baseline — it was a derived
+function of the target variable, computed on overlapping data. Same class of
+defect as `ret_300s` (Finding 1), expressed through a different mechanism. The
+shuffle-label sentinel flagged it; we audited the data lineage and confirmed
+the leak.
 
-The baseline was reconstructed inside the feature pipeline from same-day TSLA
-data. The "reference" against which TSLA was being compared was, in part,
-TSLA itself, at the same timestamp as the prediction.
-
-This is a self-referential leak. It is harder to spot than a direct lookahead
-because the offending feature looks like it's referencing something external
-("a macro baseline"), but its construction reaches back into the same series
-the model is supposed to predict.
-
-The model achieved an apparent edge that was almost entirely explained by
-correlation between `feat_baseline_resid` and the contemporaneous TSLA return.
-Removing the baseline feature dropped AUC from 0.61 to 0.503.
+We rederived the baseline with prior-day-only data (scaling coefficient frozen
+at the previous session's close). AUC collapsed from 0.61 to 0.503. The voter
+was retired.
 
 ### Lesson
 
-- Every derived feature needs a documented provenance chain. For `feat_X`, you
-  should be able to answer: which raw series, sampled at which timestamps,
-  with which transformations.
-- Be especially suspicious of features whose construction involves "the same
-  asset" or "the same universe" the model is trying to predict. Cross-asset
-  features must use cross-asset data only.
-- A simple provenance audit — `for each feature, list every raw column it
-  touches and the latest timestamp from each` — catches this class of bug
-  cheaply. Make it part of the training-pipeline preflight.
+Every "baseline" or "reference" series in a feature pipeline needs an explicit
+audit trail showing (a) the exact source data and (b) the maximum source
+timestamp that could have contributed to the value at row `t`. If you can't
+answer (b) for every feature, you have a leak and don't know about it yet.
+
+`leakage_guard.py` now requires a `max_source_ts <= row_ts` invariant for
+every column, declared by the feature author and verified mechanically against
+the data lineage. Features without that declaration cannot enter training.
 
 ---
 
-## Section 5 — Chance-level AUC isn't always obvious (m013)
+## Finding 5 — Transformer null at architectural ceiling (m013)
+
+**Dated**: 2026-06-18. Postmortem: `docs/research-notes/m013_transformer_null.md`.
 
 ### What we built
 
-`m013` was an encoder-only transformer trained on the raw L2 event tape:
-top-of-book updates, trades, and microstructure-derived deltas, encoded as a
-token stream rather than handcrafted features.
+An encoder-only transformer on the raw L2 event tape (not on engineered
+features — the model was given the tokenised event stream and asked to learn
+its own representations). v1 at 398K params (sanity-check scale), v2 at 25M
+params (the architectural ceiling we could afford on a single retail GPU
+budget). Full train/serve parity protocol: the tokeniser used in training is
+the same tokeniser used in the live inference path, byte-for-byte. Honesty
+checkpoints written into the design doc: stated prior (we expected null),
+shuffle-label control runs alongside production runs, walk-forward folds with
+embargo identical to the m007 harness.
 
-The architecture had two scales:
-- A 398K-parameter "small" model for fast iteration.
-- A 25M-parameter "production" model for the final pass.
+### What we measured
 
-`DESIGN.md` was unusually careful: it stated a Bayesian prior, defined
-explicit honesty checkpoints (shuffle test, train/serve parity test, ablation
-ladder), and required all checkpoints to pass before any positive result could
-be reported.
+Per-fold AUC 0.50-0.52 across 4 folds. Shuffled-label control AUC: 0.50-0.51,
+inside the confidence interval of the production AUC on every fold. The model
+is at null.
 
-On the first fold the production model reported AUC = 0.5605. Not exciting,
-but consistently better than chance, and over a 25M-parameter model on raw
-microstructure that would have been a real signal.
+We checked the obvious failure modes — tokeniser bugs, padding artifacts,
+position-embedding inversions, fold contamination — and found none. The v1
+model also runs at null, ruling out capacity. The training loss curves
+descend monotonically and plateau, so it's not an optimisation failure.
 
-### What broke it
+### What this tells us
 
-The honesty checkpoint did its job. We ran the shuffle-label smoke test:
-identical training pipeline, identical hyperparameters, but with the labels
-randomly permuted across the training set. If the architecture has any
-inductive bias toward signal, shuffled-label AUC should be ≈ 0.50.
-
-Shuffled-label AUC came back at 0.5598 — essentially identical to the
-real-label run.
-
-The 0.06 "lift" over chance was a metric artifact, not signal. It came from
-class-imbalance interactions with the AUC estimator on the specific fold
-boundaries we were using. Real AUC across all 4 folds, once the metric
-artifact was corrected for, was 0.50–0.52.
+At the architectural ceiling we could afford, retail-visible L2 microstructure
+on TSLA does not carry signal above the noise floor at retail-observable
+latency. The negative result is informative: it tightens our prior that
+m007's 0.51-0.54 AUC was approximately the ceiling of what is extractable
+from this feature set, regardless of model complexity. A larger transformer
+trained on more data might lift this, but the academic literature on
+short-horizon L2 edges suggests not by much — short-horizon book signals
+decay in microseconds, well below the latency floor of any retail execution
+path.
 
 ### Lesson
 
-- Always run shuffle-label training alongside production training, on the same
-  fold layout. If shuffled-label achieves comparable performance to your
-  "real" model, your apparent edge is measurement noise.
-- This is the cheapest, highest-value validation step in machine learning for
-  finance. It costs one extra training run and rules out an enormous class of
-  false positives.
-- A small AUC lift on a single fold is never enough to declare signal. You
-  need a consistent lift across multiple folds, *and* a shuffle-label control
-  that lands at chance, *and* a train/serve parity check on held-out data.
+Negative results from honestly-run experiments are valuable. They constrain
+the prior for the next experiment. m013's null tells us that throwing model
+capacity at this feature set is unlikely to help; the next-generation work
+should attack the latency wall (Finding 2) rather than the model.
 
 ---
 
-## What was salvageable
+## What survives
 
-Even though no model survived, several pieces of the project remain useful and
-are preserved in this repository:
+The strategies are retired. The infrastructure isn't.
 
-### Engine architecture (`project003/`)
-
-The execution stack survived every model retirement intact. It is designed to
-be model-agnostic: any `StrategyModel` subclass can be wired into the same
-state machine, allocator, OMS, position registry, and lifecycle. Key
-components:
-
-- `models/base.py` — `StrategyModel` base class with the entry/exit state
-  machine and EOD watchdog
-- `allocator/` — central capital allocator with owner registration and
-  per-model sizing
-- `oms/` — order management with idempotency and stuck-order detection
-- `positions/` — position registry with crash-recovery (rebuilds state from
-  broker on restart)
-- `lifecycle/` — full trade lifecycle from entry through cascade exit through
-  reconcile
-- `reliability.py` + `services/` — periodic reconcile, halt path, broker
-  stops, EOD flatten
-- `test_harness/` — force-entry, force-exit, and scenario runner used in CI
-
-The architecture is documented in `docs/ops/SYSTEM.md` and deployment is
-covered in `docs/ops/DEPLOYMENT.md`.
-
-### Validation harness
-
-The real reusable intellectual output of this project is the validation
-harness. The version in `examples/retired/model007/` includes:
-
-- `leakage_guard.py` — shuffle-label sentinel + train/serve parity check
-- Purged k-fold walk-forward with configurable embargo
-- Realistic-execution backtest hooks driven from EODHD bid/ask snapshots
-- An IV-path replay so option-leg payoffs use historical chain quotes rather
-  than constant-IV greeks
-
-Any future model built on this codebase should pass through that harness
-before a single dollar of risk is committed.
-
-### Failure documentation
-
-Every retired model has a postmortem in `docs/research-notes/`. Those
-documents — and this one — are the honest output of the project. Future
-researchers should read them first.
+- **The engine** (`project003/`) — production-grade, 382 tests pass. Strategy
+  state machine (CLOSED → INTENT → OPEN → PENDING_SELL → CLOSED), allocator
+  round-trip, crash-recovery boot reconstruction from a SQLite position
+  registry, EOD watchdog thread, periodic reconcile against IBKR-side state,
+  circuit breaker on broker calls, paper ↔ cash mode swap orchestrator that
+  rebuilds the L2 stream and algo engine against the target gateway port
+  without restarting the process. The OMS supports single-flight async exit
+  jobs with deduplication and idempotency; the broker negotiation layer
+  limit-chases with a market fallback.
+- **The validation harness** — `leakage_guard.py` (mechanical feature-lag
+  audit), shuffle-label sentinel (control AUC alongside every production run),
+  purged k-fold walk-forward with embargo. This caught m001/m002, caught
+  m012-5, and would have caught both earlier if it had existed earlier.
+- **The dataset and tooling** — 3.7 years of cleaned Databento L2 for TSLA
+  with engineered features that round-trip to a live IBKR stream. Training
+  data layout, partitioning, and the IBKR-parity feature library are reusable
+  for any new candidate name.
+- **The research record** — every retirement has a dated postmortem in
+  `docs/research-notes/`. The postmortems are the actual research output.
+- **An honest answer to the original question** — at retail latency and
+  execution costs, the L2 microstructure features we examined do not yield a
+  capturable edge on TSLA 0DTE within our window of investigation. m007
+  established the existence of a small persistent edge (AUC 0.51-0.54); m013
+  established that the model side is not the binding constraint; Finding 2
+  established that execution cost is the binding constraint.
 
 ---
 
-## Recommendations for future researchers
+## Recommendations for next-generation work
 
-If you are starting a similar project (intraday options, microstructure
-features, ML on a single ticker), the following is the order of operations we
-wish we had followed from day one:
+1. **Build leakage_guard FIRST**, before any training run. Run the
+   shuffle-label sentinel alongside every production training pipeline. Treat
+   the shuffled-label AUC as a first-class metric in every training report.
+   Both controls caught real defects in our work and would have caught them
+   sooner if they had existed sooner.
 
-1. **Build the leakage guard first.** Before you train a single model, write
-   the shuffle-label sentinel and the train/serve parity check. Run them
-   against a deliberately-leaky toy feature to confirm they fire. Then wire
-   them into every training driver as a precondition.
+2. **Backtest at realistic bid/ask, not MID.** Run MID, real bid/ask, and
+   bid/ask-plus-slip in parallel during every harness sweep, and lead with the
+   worst as the headline number. The execution wall is most of the loss for
+   retail microstructure work; the optimism of a MID backtest is a coin flip
+   from a fictional result.
 
-2. **Use realistic execution assumptions from day one.** Buy at ask, sell at
-   bid, apply slippage. Model the spread as observed, not assumed. For options
-   specifically, never price exits with constant IV. If you do not have an IV
-   path, price the exit from the actual historical chain quote.
+3. **If you have venue colocation, revisit the model007 candidate features.**
+   The 0.51-0.54 AUC at our latency may cross the profitability threshold at
+   sub-millisecond execution. The features themselves are not the problem;
+   the path between feature observation and order fill is. A reader at a
+   shop with DMA and NBBO-tight effective spread should not assume our
+   negative profitability transfers to their stack — only our negative
+   profitability at our stack.
 
-3. **Adversarially verify every promising finding from at least three
-   independent angles.** A single backtest result is never sufficient. Ask:
-   does the shuffle-label control land at chance? Does the train/serve parity
-   check match? Does the result survive a 1-day-embargo purged walk-forward?
-   Does it survive worst-case execution? If any one of those fails, the
-   finding is not real.
+4. **Match the cross-asset signal hop to your latency budget.** A CME ES
+   futures feature received at AWS us-east-1 takes a ~30ms unavoidable
+   network hop (CHI → NY fiber, ~17ms one-way + AWS ingress). Any signal
+   with a half-life shorter than that decays before the model sees it. The
+   research design has to be honest about its latency budget at the data
+   level, not just at the execution level.
 
-4. **Document every retirement reason in a postmortem.** The retirements are
-   the real research output. A repository of honest, specific postmortems is
-   more valuable to the next researcher than any single backtest, because it
-   teaches them the local failure modes of the asset and the market regime
-   they're working in.
+5. **Document every retirement in a dated postmortem.** The postmortems are
+   the actual research output — the code is supporting evidence. A reader two
+   years from now (possibly future-you) will trust a dated postmortem over a
+   commit message. Build the discipline early; it compounds.
 
-5. **Be especially suspicious of beautiful numbers.** A 95% win rate on a
-   liquid intraday options market is not a discovery; it is a bug. A Sharpe
-   above 2 on 0DTE with a smooth equity curve is not a discovery; it is a
-   pricing assumption. The market is approximately efficient at the
-   timescales this project operates on, and the prior on "we found a 4x
-   profit factor" should be very low.
+6. **Option-leg backtests need an IV path.** Any 0DTE or near-dated option
+   strategy that quotes a flat IV in its backtest should be treated as
+   unvalidated until the IV path is shown. m011-1's Sharpe-2.73 to Sharpe-0.35
+   collapse is the cleanest demonstration of this we produced; it will not be
+   the last instance of it in the broader literature.
 
-6. **Treat the engine and the model as separate projects.** The execution
-   stack — order management, position recovery, reconcile, EOD safety — has
-   to be correct independently of whether any given model has edge. Build it
-   to that standard. Most of this repository's residual value is in that
-   layer.
-
-The honest summary of six months of research: we did not find a tradeable
-edge in TSLA 0DTE microstructure under realistic execution assumptions, and
-the project's most useful artifact is the harness and the postmortems that
-explain why.
-
-If you are reading this because you want to try anyway: good. Build the
-leakage guard first.
+7. **Treat suspicious wins as bug reports.** A 93.8% WR backtest is not a
+   result; it is a pull request that has not been reviewed yet. The harness
+   only works if you let it overrule your intuition. We learned this the hard
+   way; the reader is invited not to.

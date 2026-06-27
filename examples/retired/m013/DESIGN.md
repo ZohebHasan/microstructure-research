@@ -204,7 +204,7 @@ Pass on all 5 → paper-trade live for 30 trades → only then consider cash.
 
 ## Where things live (data + outputs)
 
-On the home box (Linux Mint at 192.168.1.166):
+On the training box:
 - Raw mbp-10 parquets: `~/data2/raw_l2/tsla/mbp-10/`
 - Preprocessed .npz sequences: `~/data/preprocessed/m013/fold{N}_{train|val|test}.npz`
 - Model checkpoints + training logs + OOS predictions: `~/data/models/series_01/m013/fold{N}/`
@@ -213,7 +213,7 @@ On the home box (Linux Mint at 192.168.1.166):
 ## How to run (once L2 sync is complete)
 
 ```bash
-ssh xoh3b@192.168.1.166
+ssh <USER>@<HOST>
 source ~/mh_env/bin/activate
 cd ~/mostafaHasan
 
@@ -241,7 +241,7 @@ for fold in 1 2 3 4 5; do
 done
 
 # 3. monitor:
-ssh xoh3b@192.168.1.166 'tail -f ~/data/logs/m013_fold1.log'
+ssh <USER>@<HOST> 'tail -f ~/data/logs/m013_fold1.log'
 
 # (Run folds SEQUENTIALLY on a single GPU — five concurrent folds would OOM.)
 ```
